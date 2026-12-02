@@ -124,6 +124,7 @@ endorsement would quietly remove.
 ```bash
 pip install pyyaml jsonschema
 python conformance/check.py record.yaml --level L2 --require-ship
+python conformance/check.py record.yaml --level L4 --verify-signature owner.pub
 ```
 
 `--level` checks conformance. `--require-ship` also requires a recorded ship
@@ -172,6 +173,15 @@ SuperGauge does not replace your evaluation runner.
   roles, and mechanical override of judged PASS when integrity fails, in
   [`rfcs/0005-test-integrity-reward-hack.md`](rfcs/0005-test-integrity-reward-hack.md).
   Judged evidence remains soft-hold only; SuperGauge is not an eval runner.
+- **Software factories:** blueprint & candidate binding (`subject.factory`,
+  `subject.candidate`), advisory judge records (`decision.advisory_judges[]`),
+  deterministic factory verification measures (`workflow.path_adherence`,
+  `verification.tests_preserved`, `verification.property_checks`,
+  `verification.formal_invariants`, `verification.visual_proof`,
+  `delivery.credential_split`), and `profiles/software-factory.md` in
+  [`rfcs/0006-software-factory-binding.md`](rfcs/0006-software-factory-binding.md),
+  [`rfcs/0007-factory-verification-measures.md`](rfcs/0007-factory-verification-measures.md),
+  and [`rfcs/0008-software-factory-profile.md`](rfcs/0008-software-factory-profile.md).
 - **Assurance export:** map existing AQR evidence to AIUC-1 (A008 / B010 / B006)
   and EU Art. 50 transparency checklists via
   [`packs/assurance-export.md`](packs/assurance-export.md). Export profiles are

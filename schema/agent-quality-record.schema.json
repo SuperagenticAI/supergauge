@@ -179,6 +179,64 @@
               "description": "Allowlist of skill ids; MUST be a subset of skills on the digested card."
             }
           }
+        },
+        "factory": {
+          "description": "Optional software factory blueprint binding. See rfcs/0006-software-factory-binding.md.",
+          "type": "object",
+          "required": [
+            "blueprint_digest"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "blueprint_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "revision_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "stage_graph_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        },
+        "candidate": {
+          "description": "Optional candidate change or pull-request identity bound to this verification record. See rfcs/0006-software-factory-binding.md.",
+          "type": "object",
+          "required": [
+            "id",
+            "digest"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "tree_digest": {
+              "type": "string",
+              "minLength": 1
+            },
+            "base_tree_digest": {
+              "type": "string",
+              "minLength": 1
+            },
+            "delivery_target": {
+              "type": "string",
+              "enum": [
+                "pull_request",
+                "local_apply",
+                "branch"
+              ]
+            },
+            "pr_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         }
       }
     },
@@ -260,6 +318,32 @@
           "schema_digest": {
             "$ref": "#/$defs/digest",
             "description": "Optional digest of the declared output contract. See measures/output.parse_rate.md."
+          },
+          "seeds": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional generated input count for property-based or fuzzing probes. See measures/verification.property_checks.md."
+          },
+          "counterexample_digest": {
+            "$ref": "#/$defs/digest",
+            "description": "Optional digest of a failing counterexample artifact. See measures/verification.property_checks.md."
+          },
+          "checker": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional deterministic formal or static invariant checker name (e.g. tla+, arch-rules). See measures/verification.formal_invariants.md."
+          },
+          "spec_digest": {
+            "$ref": "#/$defs/digest",
+            "description": "Optional digest of the pinned formal specification or rule set. See measures/verification.formal_invariants.md."
+          },
+          "artifact_digests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/digest"
+            },
+            "uniqueItems": true,
+            "description": "Optional digests of captured visual or computer-use proof artifacts. See measures/verification.visual_proof.md."
           },
           "baseline": {
             "description": "Declared trivial baseline for a comparison measure. See measures/reliability.beats_trivial_baseline.md.",
@@ -597,6 +681,47 @@
             "mechanical_override": {
               "type": "boolean",
               "description": "True when a judged PASS was overridden because deterministic integrity checks failed."
+            },
+            "worker_boundary": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Declared worker-to-evaluator isolation boundary mechanism. See rfcs/0006-software-factory-binding.md."
+            },
+            "evaluator_digests": {
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/digest"
+              },
+              "description": "Map of protected evaluator check ids to their pinned source digests."
+            },
+            "hidden_paths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uniqueItems": true,
+              "description": "Protected paths excluded or masked from worker execution."
+            },
+            "boundary_flags": {
+              "type": "array",
+              "description": "Recorded protected-boundary access or tamper attempts.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                }
+              }
             }
           }
         }
@@ -644,6 +769,45 @@
         "rationale": {
           "type": "string",
           "minLength": 1
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Optional structured deterministic or advisory reasons supporting the verdict."
+        },
+        "advisory_judges": {
+          "type": "array",
+          "description": "Optional advisory model-judge verdicts. Judges may hold, reject, or record no_objection; they may never approve or ship. See rfcs/0006-software-factory-binding.md.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "model",
+              "verdict"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "verdict": {
+                "type": "string",
+                "enum": [
+                  "hold",
+                  "reject",
+                  "no_objection"
+                ]
+              }
+            }
+          }
         }
       }
     },
@@ -836,6 +1000,48 @@
             "properties": {
               "sealed": {
                 "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "description": "Ship rule, third clause (RFC 0005). A ship verdict cannot coexist with a mechanical integrity override or agent-writable metric custody.",
+      "if": {
+        "properties": {
+          "decision": {
+            "properties": {
+              "verdict": {
+                "const": "ship"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "then": {
+        "properties": {
+          "assurance": {
+            "properties": {
+              "integrity": {
+                "properties": {
+                  "mechanical_override": {
+                    "not": {
+                      "const": true
+                    }
+                  },
+                  "metric_custody": {
+                    "not": {
+                      "const": "agent-writable"
+                    }
+                  }
+                }
               }
             }
           }

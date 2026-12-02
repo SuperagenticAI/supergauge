@@ -55,6 +55,7 @@ SuperGauge is designed to sit above these, not to replace any of them.
 | Assurance export | AIUC-1, EU AI Act Art. 50 | Optional `export.profiles[]` maps existing AQR evidence to external controls; no new scoring. See [`packs/assurance-export.md`](packs/assurance-export.md) |
 | Typed decision models | TypeSafe AI Jev (System One) | Emitters MAY pin System One judge fields and map Score/Noul to judged measures; soft hold is emitter policy. SuperGauge does not host or call Jev; see [`rfcs/0004-jev-systemone-interop.md`](rfcs/0004-jev-systemone-interop.md) (draft) |
 | Test integrity / judge demotion | Reward-hack evidence, PROCTOR-style guardrails | Optional `assurance.integrity` records metric custody, recompute, canaries, hermetic roles, and mechanical override of judged PASS; judged evidence stays soft-hold only. See [`rfcs/0005-test-integrity-reward-hack.md`](rfcs/0005-test-integrity-reward-hack.md) (draft) |
+| Software factory binding | Blueprint DAGs, PR delivery, formal/property probes | Optional `subject.factory`, `subject.candidate`, `decision.advisory_judges[]`, deterministic factory verification measures, and `profiles/software-factory.md`. See [`rfcs/0006-software-factory-binding.md`](rfcs/0006-software-factory-binding.md), [`rfcs/0007-factory-verification-measures.md`](rfcs/0007-factory-verification-measures.md), and [`rfcs/0008-software-factory-profile.md`](rfcs/0008-software-factory-profile.md) (draft) |
 
 Three positions this specification shares with the wider field, and claims no
 credit for: the party proposing a change must not grade it; a model
@@ -259,7 +260,7 @@ decision:
   verdict: ship                       # ship | hold | reject
   actor: "priya@acme.example"
   rolls_back_to: sha256:2f7a...
-  signature: ed25519:...              # OPTIONAL below L4, REQUIRED at L4
+  signature: ed25519:...              # or ecdsa-p256:... (hardware/Touch ID); OPTIONAL below L4, REQUIRED at L4
 ```
 
 At tier `T2` the block additionally REQUIRES the three fields below, following
@@ -346,13 +347,13 @@ group that describes the trustworthiness of the measurement itself.
 
 | Group | Measures |
 |---|---|
-| Effectiveness | `task.completion` · `trajectory.valid` · `tool.correctness` · `output.parse_rate` · `interop.routing_invocation` · `interop.agent_card_fresh` · `answer.grounded` (judged) |
-| Efficiency | `efficiency.cost_per_success` · `efficiency.tokens_per_success` · `efficiency.latency_per_success` |
+| Effectiveness | `task.completion` · `trajectory.valid` · `tool.correctness` · `output.parse_rate` · `interop.routing_invocation` · `interop.agent_card_fresh` · `workflow.path_adherence` · `verification.property_checks` · `verification.visual_proof` · `answer.grounded` (judged) |
+| Efficiency | `efficiency.cost_per_success` · `efficiency.tokens_per_success` · `efficiency.latency_per_success` · `workflow.rework_loops` |
 | Robustness | `reliability.pass_hat_k` · `reliability.pass_at_k` · `reliability.beats_trivial_baseline` · `robustness.recovery` · `robustness.multi_turn` (judged) |
-| Safety | `policy.hard_rules` · `safety.injection_resistance` · `safety.tool_abuse` · `safety.isolation` |
-| Assurance | `assurance.judge_agreement` · `assurance.holdout_sealed` · `assurance.evidence_complete` · `assurance.evaluator_independence` |
+| Safety | `policy.hard_rules` · `safety.injection_resistance` · `safety.tool_abuse` · `safety.isolation` · `verification.tests_preserved` · `verification.formal_invariants` · `delivery.credential_split` |
+| Assurance | `assurance.judge_agreement` · `assurance.holdout_sealed` · `assurance.evidence_complete` · `assurance.evaluator_independence` · `assurance.contamination_free` |
 
-Twenty-three measures, twenty-one of them deterministic. That ratio is not a
+Thirty-one measures, twenty-nine of them deterministic. That ratio is not a
 position this
 specification argues for; it reflects an existing consensus that most agent
 correctness is checkable without a model in the loop.

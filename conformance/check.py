@@ -17,6 +17,8 @@ Requires: pyyaml. jsonschema is optional and, when present, is used for L1.
 from __future__ import annotations
 
 import argparse
+import base64
+import copy
 import json
 import math
 import re
@@ -165,6 +167,54 @@ def check_l2(record: dict[str, Any], result: Result) -> None:
             )
     for failure in gate_floor_failures(record):
         result.fail("L2", failure)
+    for failure in integrity_failures(record):
+        result.fail("L2", failure)
+
+
+def integrity_failures(record: dict[str, Any]) -> list[str]:
+    """Enforce RFC 0005 deterministic test-integrity ship blockers."""
+    failures: list[str] = []
+    decision = record.get("decision") or {}
+    verdict = decision.get("verdict")
+    integrity = (record.get("assurance") or {}).get("integrity") or {}
+    if not isinstance(integrity, dict):
+        return failures
+
+    canaries = integrity.get("canaries") or []
+    mismatched = [
+        str(c.get("id") or "canary")
+        for c in canaries
+        if isinstance(c, dict) and c.get("expected") != c.get("observed")
+    ]
+    if mismatched and verdict == "ship":
+        failures.append(
+            f"ship verdict with integrity canary mismatch: {', '.join(mismatched)}"
+        )
+
+    if integrity.get("mechanical_override") is True and verdict == "ship":
+        failures.append(
+            "ship verdict forbidden when assurance.integrity.mechanical_override is true"
+        )
+
+    if integrity.get("metric_custody") == "agent-writable" and verdict == "ship":
+        failures.append(
+            "ship verdict forbidden when assurance.integrity.metric_custody is agent-writable"
+        )
+
+    for judge in decision.get("advisory_judges") or []:
+        if not isinstance(judge, dict):
+            continue
+        jv = str(judge.get("verdict") or "").strip().lower()
+        if jv not in {"hold", "reject", "no_objection"}:
+            failures.append(
+                f"advisory judge {judge.get('id')} has invalid verdict {jv!r}; judges may never approve"
+            )
+        elif jv in {"hold", "reject"} and verdict == "ship":
+            failures.append(
+                f"ship verdict contradicts advisory judge {judge.get('id')} ({jv})"
+            )
+
+    return failures
 
 
 def gate_floor_failures(record: dict[str, Any]) -> list[str]:
@@ -214,6 +264,10 @@ def check_l3(record: dict[str, Any], result: Result) -> None:
     if not assurance.get("evaluator_independent"):
         result.fail("L3", "assurance.evaluator_independent is not asserted")
 
+    integrity = assurance.get("integrity") or {}
+    if isinstance(integrity, dict) and integrity.get("metric_custody") == "agent-writable":
+        result.fail("L3", "assurance.integrity.metric_custody cannot be agent-writable at L3")
+
     if any(m.get("id") in MODEL_GRADED for m in measures):
         judge = assurance.get("judge")
         if not judge:
@@ -246,6 +300,74 @@ def registered_measures() -> set[str]:
     return {p.stem for p in REGISTRY_DIR.glob("*.md")}
 
 
+def canonical_signing_bytes(record: dict[str, Any]) -> bytes:
+    """Canonical JSON bytes of an AQR with decision.signature removed."""
+    unsigned = copy.deepcopy(record)
+    decision = unsigned.get("decision")
+    if isinstance(decision, dict):
+        decision.pop("signature", None)
+    return json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def _decode_sig_bytes(encoded: str) -> bytes:
+    text = encoded.strip()
+    if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
+        return bytes.fromhex(text)
+    return base64.b64decode(text)
+
+
+def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
+    """Verify decision.signature (ed25519 or ecdsa-p256) against a PEM or raw key file."""
+    signature = str((record.get("decision") or {}).get("signature") or "").strip()
+    if not signature or ":" not in signature:
+        return ["decision.signature is missing or malformed"]
+    algo, encoded = signature.split(":", 1)
+    algo = algo.lower()
+    if algo not in {"ed25519", "ecdsa-p256"}:
+        return [f"unsupported signature algorithm: {algo}"]
+
+    try:
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+    except ImportError:
+        return ["cryptography package is required for --verify-signature"]
+
+    try:
+        sig_bytes = _decode_sig_bytes(encoded)
+    except Exception as exc:
+        return [f"invalid signature encoding: {exc}"]
+
+    key_bytes = pubkey_path.read_bytes()
+    payload = canonical_signing_bytes(record)
+    try:
+        if key_bytes.lstrip().startswith(b"-----BEGIN"):
+            key = serialization.load_pem_public_key(key_bytes)
+        elif algo == "ecdsa-p256":
+            raw = base64.b64decode(key_bytes.decode("utf-8").strip())
+            key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
+        else:
+            raw = base64.b64decode(key_bytes.decode("utf-8").strip())
+            key = ed25519.Ed25519PublicKey.from_public_bytes(raw)
+    except Exception as exc:
+        return [f"unable to load public key {pubkey_path}: {exc}"]
+
+    try:
+        if algo == "ed25519":
+            if not isinstance(key, ed25519.Ed25519PublicKey):
+                return ["public key type does not match ed25519 signature"]
+            key.verify(sig_bytes, payload)
+        else:
+            if not isinstance(key, ec.EllipticCurvePublicKey):
+                return ["public key type does not match ecdsa-p256 signature"]
+            key.verify(sig_bytes, payload, ec.ECDSA(hashes.SHA256()))
+    except InvalidSignature:
+        return ["cryptographic signature verification failed"]
+    except Exception as exc:
+        return [f"signature verification error: {exc}"]
+    return []
+
+
 def release_failures(record: dict[str, Any]) -> list[str]:
     """Check recorded release approval after conformance validation."""
     decision = record.get("decision") or {}
@@ -262,6 +384,7 @@ def release_failures(record: dict[str, Any]) -> list[str]:
     gates = record.get("gates") or []
     if not gates or any(g.get("result") != "pass" for g in gates):
         failures.append("release requires passing deterministic gates")
+    failures.extend(integrity_failures(record))
     return failures
 
 
@@ -275,6 +398,11 @@ def main() -> int:
         "--require-ship",
         action="store_true",
         help="require L2 or higher, a ship verdict, a named actor and passing gates",
+    )
+    parser.add_argument(
+        "--verify-signature",
+        type=Path,
+        help="verify decision.signature against a PEM or base64 public key file",
     )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args()
@@ -318,6 +446,16 @@ def main() -> int:
                 for blocker in blockers:
                     print(f"release blocked: {blocker}")
             return 1
+
+    if args.verify_signature:
+        sig_errors = verify_signature(record, args.verify_signature)
+        if sig_errors:
+            if not args.quiet:
+                for err in sig_errors:
+                    print(f"signature invalid: {err}")
+            return 1
+        elif not args.quiet:
+            print("signature  valid")
 
     if args.level:
         reached = result.level
