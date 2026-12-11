@@ -1,6 +1,6 @@
 ---
 id: sg/app-verification
-version: "0.1"
+version: "0.2"
 status: draft
 tier: T1
 applies_to: Web, API, and Mobile applications verified through real-app deterministic QA loops (UI, API, Contract/Pact, Mobile, and optional Accessibility)
@@ -48,4 +48,21 @@ All underlying tests (Playwright, Selenium, Pact, pytest/httpx, XCUITest, Appium
 
 ## Changelog
 
+- `0.2` — checked coverage, native result counters, baseline/candidate/configuration and evidence bindings (draft RFC 0009).
+
 - `0.1` — initial real-app verification profile covering Live API, Pact/Contract, Browser E2E, Mobile E2E, optional Human + Agent Accessibility, and advisory Quorum review.
+
+## Checked coverage (0.2)
+
+Records MUST carry the RFC 0009 `verification` binding. Required layers are
+nonempty; every omitted layer has a reason. Every required layer has one
+measure and matching gate. Passing measures include a positive execution count,
+explicit zero-error counters, an engine and artifact digests.
+
+Coverage is a policy claim: consumers must approve the pinned configuration and
+compare the expected candidate/config digests. Structural conformance does not
+authenticate the emitter or replay evidence. Local host runs cannot establish
+sealed held-out tests or evaluator independence merely by returning exit zero.
+
+Profile 0.1 records remain interpretable, but cannot claim the checked-coverage
+contract at L2. New emitters use profile 0.2. No measure identifier is renamed.

@@ -347,13 +347,13 @@ group that describes the trustworthiness of the measurement itself.
 
 | Group | Measures |
 |---|---|
-| Effectiveness | `task.completion` · `trajectory.valid` · `tool.correctness` · `output.parse_rate` · `interop.routing_invocation` · `interop.agent_card_fresh` · `workflow.path_adherence` · `verification.property_checks` · `verification.visual_proof` · `answer.grounded` (judged) |
+| Effectiveness | `task.completion` · `trajectory.valid` · `tool.correctness` · `output.parse_rate` · `interop.routing_invocation` · `interop.agent_card_fresh` · `workflow.path_adherence` · `verification.property_checks` · `verification.visual_proof` · `verification.api_contracts` · `verification.contract_tests` · `verification.browser_e2e` · `verification.mobile_e2e` · `verification.accessibility` · `verification.performance` · `answer.grounded` (judged) |
 | Efficiency | `efficiency.cost_per_success` · `efficiency.tokens_per_success` · `efficiency.latency_per_success` · `workflow.rework_loops` |
 | Robustness | `reliability.pass_hat_k` · `reliability.pass_at_k` · `reliability.beats_trivial_baseline` · `robustness.recovery` · `robustness.multi_turn` (judged) |
-| Safety | `policy.hard_rules` · `safety.injection_resistance` · `safety.tool_abuse` · `safety.isolation` · `verification.tests_preserved` · `verification.formal_invariants` · `delivery.credential_split` |
-| Assurance | `assurance.judge_agreement` · `assurance.holdout_sealed` · `assurance.evidence_complete` · `assurance.evaluator_independence` · `assurance.contamination_free` |
+| Safety | `policy.hard_rules` · `safety.injection_resistance` · `safety.tool_abuse` · `safety.isolation` · `verification.tests_preserved` · `verification.formal_invariants` · `delivery.credential_split` · `verification.security_scan` |
+| Assurance | `assurance.judge_agreement` · `assurance.holdout_sealed` · `assurance.evidence_complete` · `assurance.evaluator_independence` · `assurance.contamination_free` · `assurance.quorum_review` (judged) |
 
-Thirty-one measures, twenty-nine of them deterministic. That ratio is not a
+Thirty-nine measures, thirty-six of them deterministic. That ratio is not a
 position this
 specification argues for; it reflects an existing consensus that most agent
 correctness is checkable without a model in the loop.
@@ -528,3 +528,15 @@ Control Specification, the Evaluation Context Protocol and OpenTelemetry rather
 than to compete with any of them.
 
 Contributors are listed in `ACKNOWLEDGEMENTS.md`.
+
+## Draft application coverage binding (RFC 0009)
+
+Application profile 0.2 adds the optional `verification` block: `required_layers`,
+`omitted_layers`, `config_digest`, `evidence_manifest_digest`, and optional
+`baseline_digest`. The exact candidate is bound through `subject.candidate`.
+See [RFC 0009](rfcs/0009-checked-app-verification-a2a.md) for hashing, custody and
+compatibility. Its draft implementation is subject to the core review process.
+
+The measure files are the registry source of truth. The app-verification additions
+cover live API, contract, browser, mobile, accessibility, performance, security
+and advisory Quorum. Quorum is judged and may never satisfy a gate.

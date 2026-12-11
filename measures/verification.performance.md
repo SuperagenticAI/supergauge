@@ -3,7 +3,7 @@ id: verification.performance
 version: "0.1"
 type: deterministic
 group: effectiveness
-parameters: [engine, p95_latency_ms, error_rate, artifact_digests]
+parameters: [checks_total, thresholds_failed, engine, p95_latency_ms, error_rate, artifact_digests]
 author: Superagentic AI
 ---
 
@@ -41,3 +41,9 @@ Permitted. Threshold checks over measured latency and error rates are determinis
 ## Related
 
 `verification.api_contracts` · `verification.contract_tests`
+
+## Profile 0.2 adapter evidence
+
+Checked application coverage requires a fresh versioned result document, a positive
+execution count, and the observed error counters. Exit status alone does not
+establish these fields. See RFC 0009 and `schema/layer-result.schema.json`.

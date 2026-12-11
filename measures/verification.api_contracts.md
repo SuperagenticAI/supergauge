@@ -3,7 +3,7 @@ id: verification.api_contracts
 version: "0.1"
 type: deterministic
 group: effectiveness
-parameters: [endpoints_checked, server_errors, artifact_digests]
+parameters: [engine, endpoints_checked, server_errors, artifact_digests]
 author: Superagentic AI
 ---
 
@@ -56,3 +56,9 @@ Permitted. The check is deterministic over live HTTP responses and schema valida
 ## Related
 
 `verification.contract_tests` · `verification.browser_e2e` · `verification.tests_preserved`
+
+## Profile 0.2 adapter evidence
+
+Checked application coverage requires a fresh versioned result document, a positive
+execution count, and the observed error counters. Exit status alone does not
+establish these fields. See RFC 0009 and `schema/layer-result.schema.json`.

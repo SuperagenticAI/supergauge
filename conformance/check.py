@@ -26,6 +26,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from app_verification import JUDGED_MEASURES, profile_failures
+
 SPEC_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = SPEC_ROOT / "schema" / "agent-quality-record.schema.json"
 REGISTRY_DIR = SPEC_ROOT / "measures"
@@ -36,7 +38,7 @@ DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
 # Measures that are graded by a model, and so may never back a gate. The
 # registry front matter (`type: judged`) is the source of truth; this floor
 # keeps the check meaningful if the script is vendored without measures/.
-MODEL_GRADED_FLOOR = {"answer.grounded", "robustness.multi_turn"}
+MODEL_GRADED_FLOOR = set(JUDGED_MEASURES)
 TYPE_LINE = re.compile(r"^type:\s*(\S+)\s*$", re.MULTILINE)
 
 
@@ -165,6 +167,8 @@ def check_l2(record: dict[str, Any], result: Result) -> None:
             result.fail(
                 "L2", f"gate {gid} sets a floor but no such measure is reported"
             )
+    for failure in profile_failures(record):
+        result.fail("L2", failure)
     for failure in gate_floor_failures(record):
         result.fail("L2", failure)
     for failure in integrity_failures(record):

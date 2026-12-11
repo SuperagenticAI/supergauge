@@ -247,3 +247,12 @@ Specification text under [CC BY 4.0](LICENSE-SPEC). Schemas, packs and the
 conformance suite under [Apache 2.0](LICENSE).
 
 Maintained by [Superagentic AI](https://super-agentic.ai/super-gauge).
+
+## Checked application verification and A2A (draft)
+
+[App verification 0.2](profiles/app-verification.md) adds machine-checkable
+coverage and candidate/configuration/evidence bindings.
+[RFC 0009](rfcs/0009-checked-app-verification-a2a.md) proposes the schema change.
+The [independent A2A profile](bindings/a2a/v1.md) defines opt-in record audit and
+evidence exchange. Conformance fixtures distinguish missing evidence, incomplete
+coverage and advisory model reviews from deterministic gates.

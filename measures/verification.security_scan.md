@@ -3,7 +3,7 @@ id: verification.security_scan
 version: "0.1"
 type: deterministic
 group: safety
-parameters: [engine, critical_findings, high_findings, artifact_digests]
+parameters: [checks_total, engine, critical_findings, high_findings, artifact_digests]
 author: Superagentic AI
 ---
 
@@ -40,3 +40,9 @@ Permitted. Deterministic scanners and SARIF exit thresholds are reproducible.
 ## Related
 
 `verification.api_contracts` · `policy.hard_rules`
+
+## Profile 0.2 adapter evidence
+
+Checked application coverage requires a fresh versioned result document, a positive
+execution count, and the observed error counters. Exit status alone does not
+establish these fields. See RFC 0009 and `schema/layer-result.schema.json`.

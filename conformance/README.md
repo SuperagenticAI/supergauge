@@ -44,8 +44,9 @@ verify them against the ledger:
 The L4 checks inspect the signature and ledger fields. Signature verification
 and independent replay require access to keys and the referenced evidence.
 The checker compares recorded minimum floors with their matching measures.
-Profile completeness and recomputation from the evidence remain the work of
-the release policy and evidence reviewer.
+Checked app-verification 0.2 coverage is validated using `app_verification.py`.
+Other profile completeness, approved-policy selection and evidence recomputation
+remain the work of the release policy and evidence reviewer.
 
 ## Examples
 
@@ -100,7 +101,7 @@ floors. The test checks conformance and the deployment exit code separately.
 
 SuperGauge ships no package. Pin the checker by commit SHA (or, once
 published, by an annotated tag such as `checker-v0.1.0`) and fetch it with the
-schema and the measure registry beside it. `check.py` resolves
+schema, `app_verification.py`, and the measure registry beside it. `check.py` resolves
 `../schema/agent-quality-record.schema.json` and `../measures/` relative to
 itself; without them L1 falls back to a presence check and the judged set falls
 back to a built-in floor.
@@ -123,6 +124,7 @@ SG_SHA=<full-commit-sha>
 base=https://raw.githubusercontent.com/SuperagenticAI/supergauge/$SG_SHA
 mkdir -p .supergauge/conformance .supergauge/schema
 curl -fsSL "$base/conformance/check.py" -o .supergauge/conformance/check.py
+curl -fsSL "$base/conformance/app_verification.py" -o .supergauge/conformance/app_verification.py
 curl -fsSL "$base/schema/agent-quality-record.schema.json" \
   -o .supergauge/schema/agent-quality-record.schema.json
 ```
@@ -140,3 +142,11 @@ git -C third_party/supergauge checkout <commit-sha-or-tag>
 
 A full SHA is immutable and is the strongest pin. Tags are convenient but can
 be moved; if you pin a tag, record the SHA it resolved to alongside it.
+
+## Checked application coverage
+
+`fixtures/app-verification.json` supplies positive/negative shared vectors for
+application profile 0.2. Missing evidence, zero execution, contradictory gates,
+duplicate IDs and using advisory Quorum as a gate are rejected.
+The checker validates recorded claims; it does not authenticate the policy
+approver, fetch referenced artifacts or rerun the application.

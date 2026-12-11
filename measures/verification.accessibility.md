@@ -3,7 +3,7 @@ id: verification.accessibility
 version: "0.1"
 type: deterministic
 group: effectiveness
-parameters: [scope, critical_violations, serious_violations, unlabeled_interactive_controls, artifact_digests]
+parameters: [checks_total, scope, critical_violations, serious_violations, unlabeled_interactive_controls, artifact_digests]
 author: Superagentic AI
 ---
 
@@ -59,3 +59,9 @@ Permitted when computed deterministically via `axe-core` and DOM/accessibility-t
 ## Related
 
 `verification.browser_e2e` · `verification.visual_proof`
+
+## Profile 0.2 adapter evidence
+
+Checked application coverage requires a fresh versioned result document, a positive
+execution count, and the observed error counters. Exit status alone does not
+establish these fields. See RFC 0009 and `schema/layer-result.schema.json`.
