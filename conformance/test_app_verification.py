@@ -27,7 +27,7 @@ class ApplicationProfileTests(unittest.TestCase):
                 self.assertEqual(result.level, case["level"], result.failures)
 
 
-def test_checker_identifies_development_version():
+def test_checker_identifies_version():
     result = subprocess.run(
         [sys.executable, str(Path(__file__).parent / "check.py"), "--version"],
         check=False,
@@ -35,4 +35,4 @@ def test_checker_identifies_development_version():
         text=True,
     )
     assert result.returncode == 0
-    assert "0.3.0.dev0" in result.stdout
+    assert "0.3.0" in result.stdout

@@ -75,8 +75,8 @@ decision:
 
 Read [`SPEC.md`](SPEC.md) for the full format.
 
-Checker development version: **0.3.0.dev0** (unreleased). The AQR format remains
-0.1; the checked application profile is 0.2. Run
+Checker version: **0.3.0** (stable). The AQR format remains 0.1; the checked
+application profile is 0.2. Run
 `python conformance/check.py --version` to identify the checker.
 See [CHANGELOG.md](CHANGELOG.md) for checker changes.
 
