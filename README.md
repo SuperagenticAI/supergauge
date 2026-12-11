@@ -75,6 +75,13 @@ decision:
 
 Read [`SPEC.md`](SPEC.md) for the full format.
 
+Checker development version: **0.3.0.dev0** (unreleased). The AQR format remains
+0.1; the checked application profile is 0.2. Run
+`python conformance/check.py --version` to identify the checker.
+See [CHANGELOG.md](CHANGELOG.md) and the
+[SuperQode local handoff](https://github.com/SuperagenticAI/superqode/blob/main/docs/advanced/supergauge-local-handoff.md)
+for validation.
+
 ## Where it sits
 
 The evaluation layer is well served. Platforms grade runs. The Agent Control

@@ -1,6 +1,8 @@
 """Shared app-profile vectors, including imported records."""
 
 import json
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -23,3 +25,14 @@ class ApplicationProfileTests(unittest.TestCase):
                 ):
                     validate(case["record"], result)
                 self.assertEqual(result.level, case["level"], result.failures)
+
+
+def test_checker_identifies_development_version():
+    result = subprocess.run(
+        [sys.executable, str(Path(__file__).parent / "check.py"), "--version"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert "0.3.0.dev0" in result.stdout

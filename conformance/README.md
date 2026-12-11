@@ -6,6 +6,7 @@ level it meets; this suite is how anyone else reproduces that claim.
 ```bash
 pip install pyyaml jsonschema
 
+python conformance/check.py --version
 python conformance/check.py path/to/record.yaml
 python conformance/check.py path/to/record.yaml --level L2   # exit 1 below L2
 python conformance/check.py path/to/record.yaml --level L2 --require-ship
@@ -125,6 +126,7 @@ base=https://raw.githubusercontent.com/SuperagenticAI/supergauge/$SG_SHA
 mkdir -p .supergauge/conformance .supergauge/schema
 curl -fsSL "$base/conformance/check.py" -o .supergauge/conformance/check.py
 curl -fsSL "$base/conformance/app_verification.py" -o .supergauge/conformance/app_verification.py
+curl -fsSL "$base/conformance/checker-version.json" -o .supergauge/conformance/checker-version.json
 curl -fsSL "$base/schema/agent-quality-record.schema.json" \
   -o .supergauge/schema/agent-quality-record.schema.json
 ```

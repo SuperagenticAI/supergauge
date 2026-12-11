@@ -31,6 +31,9 @@ from app_verification import JUDGED_MEASURES, profile_failures
 SPEC_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = SPEC_ROOT / "schema" / "agent-quality-record.schema.json"
 REGISTRY_DIR = SPEC_ROOT / "measures"
+CHECKER_VERSION = json.loads(
+    (Path(__file__).parent / "checker-version.json").read_text()
+)["version"]
 
 LEVELS = ("L1", "L2", "L3", "L4")
 DIGEST = re.compile(r"^sha256:[a-f0-9]{64}$")
@@ -269,8 +272,13 @@ def check_l3(record: dict[str, Any], result: Result) -> None:
         result.fail("L3", "assurance.evaluator_independent is not asserted")
 
     integrity = assurance.get("integrity") or {}
-    if isinstance(integrity, dict) and integrity.get("metric_custody") == "agent-writable":
-        result.fail("L3", "assurance.integrity.metric_custody cannot be agent-writable at L3")
+    if (
+        isinstance(integrity, dict)
+        and integrity.get("metric_custody") == "agent-writable"
+    ):
+        result.fail(
+            "L3", "assurance.integrity.metric_custody cannot be agent-writable at L3"
+        )
 
     if any(m.get("id") in MODEL_GRADED for m in measures):
         judge = assurance.get("judge")
@@ -394,6 +402,9 @@ def release_failures(record: dict[str, Any]) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check an Agent Quality Record.")
+    parser.add_argument(
+        "--version", action="version", version=f"SuperGauge checker {CHECKER_VERSION}"
+    )
     parser.add_argument("record", type=Path)
     parser.add_argument(
         "--level", choices=LEVELS, help="exit non-zero below this level"
