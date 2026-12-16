@@ -14,6 +14,13 @@
 - Checker: L1 fails closed when `jsonschema` is not installed.
 - Examples: the L4 examples now carry real signatures from committed test
   public keys (`conformance/keys/`), replacing placeholder strings.
+- Checker: legacy `<alg>:<hex or base64>` signatures are decoded by trying both
+  encodings and keeping only shape-valid results, so base64 that looks like hex
+  is no longer mis-decoded.
+- Examples: `l1-only.yaml` now reaches exactly L1 (verdict `hold`; the schema
+  rejected its old ship verdict, so it reached no level), and
+  `l2-agent-card-supply-chain.yaml` is renamed `l3-agent-card-supply-chain.yaml`
+  because it reaches L3. A test now pins every example's level to its filename.
 - Docs: conformance exit codes corrected (`--require-ship` exits `1`, not `2`).
 
 ## 0.3.0 — 2026-12-11

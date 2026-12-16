@@ -109,5 +109,5 @@ the profile gates on it, the verdict MUST NOT be `ship`.
 
 ## Related
 
-- [`l2-agent-card-supply-chain.yaml`](../../conformance/examples/l2-agent-card-supply-chain.yaml)
+- [`l3-agent-card-supply-chain.yaml`](../../conformance/examples/l3-agent-card-supply-chain.yaml)
   shows a complete record with a card binding.

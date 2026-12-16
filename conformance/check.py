@@ -352,19 +352,28 @@ def signature_shape(record: dict[str, Any]) -> tuple[str, str | None, str]:
     algo = algo.lower()
     if algo not in SIGNATURE_ALGORITHMS:
         return "malformed", algo, f"unsupported algorithm {algo!r}"
-    try:
-        raw = _decode_sig_bytes(encoded)
-    except Exception:
-        return "malformed", algo, "signature is not valid hex or base64"
-    if algo == "ed25519" and len(raw) != 64:
-        return "malformed", algo, f"ed25519 signatures are 64 bytes, got {len(raw)}"
-    if algo == "ecdsa-p256" and len(raw) != 64 and not _der_ecdsa_ok(raw):
+    candidates = _sig_candidates(algo, encoded)
+    if not candidates:
+        text = encoded.strip()
+        sizes = []
+        if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
+            sizes.append(len(text) // 2)
+        try:
+            sizes.append(len(base64.b64decode(text, validate=True)))
+        except Exception:
+            pass
+        if not sizes:
+            return "malformed", algo, "signature is not valid hex or base64"
+        got = " or ".join(str(n) for n in sorted(set(sizes)))
+        if algo == "ed25519":
+            return "malformed", algo, f"ed25519 signatures are 64 bytes, got {got}"
         return (
             "malformed",
             algo,
-            f"ecdsa-p256 signatures are 64-byte r||s or DER, got {len(raw)} bytes",
+            f"ecdsa-p256 signatures are 64-byte r||s or DER, got {got} bytes",
         )
-    if len(set(raw)) <= 4:
+    raw = candidates[0]
+    if all(len(set(c)) <= 4 for c in candidates):
         return "malformed", algo, "signature bytes are a repeated placeholder"
     return "unverified", algo, "signature present, not verified"
 
@@ -445,11 +454,30 @@ def canonical_signing_bytes(record: dict[str, Any]) -> bytes:
     return json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def _decode_sig_bytes(encoded: str) -> bytes:
+def _sig_shape_ok(algo: str, raw: bytes) -> bool:
+    if algo == "ed25519":
+        return len(raw) == 64
+    return len(raw) == 64 or _der_ecdsa_ok(raw)
+
+
+def _sig_candidates(algo: str, encoded: str) -> list[bytes]:
+    """Decodings of a legacy <alg>:<hex or base64> value that fit the algorithm.
+
+    The legacy form does not say which encoding it uses, and some base64 text
+    is also valid hex. Both decodings are tried and only those with the right
+    shape for the algorithm are kept, so a base64 signature that happens to
+    look like hex is not silently mis-decoded. RFC 0010 schemes avoid the
+    ambiguity by requiring base64.
+    """
     text = encoded.strip()
+    found: list[bytes] = []
     if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
-        return bytes.fromhex(text)
-    return base64.b64decode(text)
+        found.append(bytes.fromhex(text))
+    try:
+        found.append(base64.b64decode(text, validate=True))
+    except Exception:
+        pass
+    return [raw for raw in found if _sig_shape_ok(algo, raw)]
 
 
 def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
@@ -470,10 +498,7 @@ def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
     except ImportError:
         return ["cryptography package is required for --verify-signature"]
 
-    try:
-        sig_bytes = _decode_sig_bytes(encoded)
-    except Exception as exc:
-        return [f"invalid signature encoding: {exc}"]
+    candidates = _sig_candidates(algo, encoded)
 
     try:
         key_bytes = pubkey_path.read_bytes()
@@ -492,10 +517,28 @@ def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
     except Exception as exc:
         return [f"unable to load public key {pubkey_path}: {exc}"]
 
+    if algo == "ed25519" and not isinstance(key, ed25519.Ed25519PublicKey):
+        return ["public key type does not match ed25519 signature"]
+    if algo == "ecdsa-p256" and (
+        not isinstance(key, ec.EllipticCurvePublicKey)
+        or not isinstance(key.curve, ec.SECP256R1)
+    ):
+        return ["public key type does not match ecdsa-p256 signature"]
+    errors: list[str] = []
+    for sig_bytes in candidates:
+        errors = _verify_candidate(key, algo, sig_bytes, payload)
+        if not errors:
+            return []
+    return errors
+
+
+def _verify_candidate(key: Any, algo: str, sig_bytes: bytes, payload: bytes) -> list[str]:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
     try:
         if algo == "ed25519":
-            if not isinstance(key, ed25519.Ed25519PublicKey):
-                return ["public key type does not match ed25519 signature"]
             key.verify(sig_bytes, payload)
         else:
             if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(

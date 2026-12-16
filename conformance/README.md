@@ -104,11 +104,17 @@ ships: deterministic gates on `output.parse_rate`,
 judge carrying `assurance.judge.calibration`. It passes
 `--level L2 --require-ship`.
 
-`examples/l1-only.yaml` is structurally reasonable and fails everything above
-L1, on purpose. It carries an unsealed split with no probes, uses the
-model-graded `answer.grounded` as a gate, and claims a ship verdict over a
-failing `task.completion`. Useful as a regression fixture when changing the
-checker.
+`examples/l1-only.yaml` is schema-valid and reaches exactly L1, on purpose. It
+carries an unsealed split with no held-out cases and no probes, and uses the
+model-graded `answer.grounded` as a gate, so L2 fails. Its verdict is `hold`:
+the schema already rejects a ship verdict over a failing gate or an unsealed
+split, so such a record would not reach L1 at all. Useful as a regression
+fixture when changing the checker.
+
+`examples/l3-agent-card-supply-chain.yaml` (previously named
+`l2-agent-card-supply-chain.yaml`) reaches L3: it reports
+`reliability.pass_hat_k` with k of at least 2 and asserts evaluator
+independence. It is unsigned, so it stops below L4.
 
 ## In CI
 

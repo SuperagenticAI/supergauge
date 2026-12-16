@@ -158,6 +158,47 @@ class SignatureStatusTests(unittest.TestCase):
             self.assertEqual(check.verify_signature(record, key), [])
 
 
+class ExampleNamingTests(unittest.TestCase):
+    def test_example_filename_matches_reached_level(self):
+        """examples/lN-*.yaml must reach exactly LN (needs jsonschema)."""
+        for path in sorted((HERE / "examples").glob("l*-*.yaml")):
+            with self.subTest(example=path.name):
+                report = check.evaluate(check.load(path))
+                self.assertEqual(
+                    report["result"].level, path.name[:2].upper(), report["result"].failures
+                )
+
+
+class SignatureEncodingTests(unittest.TestCase):
+    def test_candidates_are_filtered_by_algorithm_shape(self):
+        raw = bytes(range(64))
+        self.assertEqual(check._sig_candidates("ed25519", raw.hex()), [raw])
+        self.assertEqual(
+            check._sig_candidates("ed25519", base64.b64encode(raw).decode()), [raw]
+        )
+        # 96 hex-looking characters: hex gives 48 bytes and base64 gives 72,
+        # neither of which is an ed25519 signature.
+        self.assertEqual(check._sig_candidates("ed25519", "ab" * 48), [])
+
+    def test_base64_and_hex_der_both_verify(self):
+        try:
+            from cryptography.hazmat.primitives import hashes, serialization
+            from cryptography.hazmat.primitives.asymmetric import ec
+        except ImportError:
+            self.skipTest("cryptography not installed")
+        base = check.load(HERE / "examples/l4-passing.yaml")
+        priv = ec.generate_private_key(ec.SECP256R1())
+        der = priv.sign(check.canonical_signing_bytes(base), ec.ECDSA(hashes.SHA256()))
+        with tempfile.TemporaryDirectory() as d:
+            key = Path(d) / "k.pem"
+            key.write_bytes(priv.public_key().public_bytes(
+                serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+            for encoded in (der.hex(), base64.b64encode(der).decode()):
+                record = copy.deepcopy(base)
+                record["decision"]["signature"] = "ecdsa-p256:" + encoded
+                self.assertEqual(check.verify_signature(record, key), [], encoded)
+
+
 class MalformedInputTests(unittest.TestCase):
     def assert_clean_failure(self, proc, code=3):
         self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
