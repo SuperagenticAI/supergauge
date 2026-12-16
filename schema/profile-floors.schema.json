@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SuperagenticAI/supergauge/schema/profile-floors.schema.json",
+  "title": "SuperGauge profile floors",
+  "description": "Machine-readable presence and structure requirements per profile tier. Never carries numeric thresholds (SPEC section 4.3).",
+  "type": "object",
+  "required": [
+    "profile",
+    "versions",
+    "numeric_floors",
+    "tiers"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "profile": {
+      "type": "string",
+      "pattern": "^sg/[a-z0-9-]+$"
+    },
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    },
+    "numeric_floors": {
+      "const": "none"
+    },
+    "source": {
+      "type": "string"
+    },
+    "tiers": {
+      "type": "object",
+      "required": [
+        "T0",
+        "T1",
+        "T2"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^T[0-2]$": {
+          "$ref": "#/$defs/tier"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+      }
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z_]+(\\.[a-z_]+)*$"
+      }
+    },
+    "tier": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "extends": {
+          "enum": [
+            "T0",
+            "T1"
+          ]
+        },
+        "min_level": {
+          "enum": [
+            "L1",
+            "L2",
+            "L3",
+            "L4"
+          ]
+        },
+        "gates": {
+          "$ref": "#/$defs/ids"
+        },
+        "any_gates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ids",
+            "minItems": 2
+          }
+        },
+        "recommended_gates": {
+          "$ref": "#/$defs/ids"
+        },
+        "required_fields": {
+          "$ref": "#/$defs/paths"
+        },
+        "recommended_fields": {
+          "$ref": "#/$defs/paths"
+        },
+        "decision_fields": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "question",
+              "options",
+              "rationale",
+              "approver",
+              "rolls_back_to"
+            ]
+          }
+        },
+        "approver_kind": {
+          "enum": [
+            "human",
+            "service",
+            "agent",
+            "ci",
+            "org"
+          ]
+        },
+        "signature": {
+          "enum": [
+            "present",
+            "verified"
+          ]
+        }
+      }
+    }
+  }
+}

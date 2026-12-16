@@ -46,6 +46,11 @@ Clients enable only the layers that match their application surface (`api`, `con
 
 All underlying tests (Playwright, Selenium, Pact, pytest/httpx, XCUITest, Appium, Espresso) remain native, repo-owned code. SuperGauge records the verification outcome and artifact digests in portable YAML/JSON with no SaaS login required.
 
+## Machine-readable floors
+
+`profiles/floors/app-verification.yaml` encodes this profile's tier requirements. Check a
+record with `python conformance/check.py RECORD --profile sg/app-verification`.
+
 ## Changelog
 
 - `0.2` — checked coverage, native result counters, baseline/candidate/configuration and evidence bindings (draft RFC 0009).

@@ -425,6 +425,13 @@ ignored. A profile declares a tier; the tier sets the mandatory gate set.
 
 A profile MAY require more than its tier demands. It MUST NOT require less.
 
+Each published profile also ships machine-readable floors in
+`profiles/floors/<name>.yaml` (schema `schema/profile-floors.schema.json`):
+required gates, decision fields, approver kind, signature state and minimum
+conformance level per tier. They are presence and structure requirements only
+and never carry a numeric threshold (`4.3). The reference checker enforces them
+with `--profile` and `--tier`.
+
 ---
 
 ## 5. Conformance

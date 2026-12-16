@@ -83,6 +83,35 @@ key; with a keyring, a key that belongs to someone other than
 `keys/` holds the public halves of the test keys that sign the L4 examples.
 They exist only so the examples verify; never trust them for a real release.
 
+## Profile floors
+
+`--profile ID` (or `--profile auto` for the record's declared profile) also
+enforces the profile's machine-readable tier floors in `profiles/floors/`.
+`--tier T` raises the bar to at least that tier; the applied tier is the higher
+of declared and requested, because a profile may demand more than its tier and
+never less. Floors list required gates, alternative gate groups, decision
+fields, approver kind, signature state and minimum level. They never carry a
+numeric threshold (SPEC section 4.3). Unmet floors exit `1`.
+
+```bash
+python conformance/check.py record.json --profile auto
+python conformance/check.py record.json --profile sg/software-factory --tier T1
+```
+
+For example, `sg/software-factory` T1 requires `delivery.credential_split`, and T2
+requires a `human:` approver and a signature verified with `--verify-signature`.
+Floors are opt-in, so existing invocations report the same levels as before.
+
+## Conformance corpus and pinning
+
+`corpus/manifest.json` holds golden cases (examples, malformed records, signed
+fixtures and `corpus/records/`) with expected exit codes, level labels,
+signature status and profile-floor results. `corpus/run_corpus.py` runs them
+against this checker, a pinned copy, or another implementation via `--command`.
+`checker-files.sha256` hashes every file the checker reads
+(`hash_checker_files.py --check`). See [`PINNING.md`](PINNING.md) for the
+tag-and-sha256 recipe emitters use, with no local paths.
+
 ## Evidence verification
 
 The suite reads a record. It cannot see the run behind it, so several claims are

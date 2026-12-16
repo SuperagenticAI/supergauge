@@ -31,6 +31,17 @@
   signer and approver; blocks release for an `agent:` approver or a human approver
   who did not sign. RFC 0010 schemes (`jcs`, `dsse`) require base64 signatures,
   removing the legacy hex-or-base64 ambiguity.
+- Profiles: machine-readable tier floors in `profiles/floors/` for
+  `sg/software-factory`, `sg/coding-agent` and `sg/app-verification`, with
+  `schema/profile-floors.schema.json`. Presence and structure only, no numeric
+  floors.
+- Checker: `--profile ID|auto` and `--tier T` enforce those floors (opt-in;
+  exit 1 when unmet). `sg/software-factory` T1 needs `delivery.credential_split`;
+  T2 needs a `human:` approver and a verified signature.
+- Conformance corpus (`conformance/corpus/`) with `run_corpus.py` for drift
+  tests, `checker-files.sha256`, and `PINNING.md` (tag plus sha256 recipe).
+- Examples: T2 examples now name a `human:` approver (re-signed), and two
+  coding-agent examples carry the profile's mandatory gates.
 - Docs: conformance exit codes corrected (`--require-ship` exits `1`, not `2`).
 
 ## 0.3.0 — 2026-12-11
