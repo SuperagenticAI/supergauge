@@ -1,0 +1,79 @@
+{
+  "name": "SuperGauge Quality Agent (example)",
+  "description": "Advisory checks of Agent Quality Records with the pinned SuperGauge checker. Never authorises a release.",
+  "supportedInterfaces": [
+    {
+      "url": "https://quality-agent.example.com/a2a/v1",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "version": "1.0.0",
+  "documentationUrl": "https://github.com/SuperagenticAI/supergauge/blob/main/bindings/quality-agent/v1.md",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://superqode.dev/extensions/supergauge/quality-agent/v1",
+        "description": "Non-authorising AQR quality checks; results carry authorizationGranted false.",
+        "required": false,
+        "params": {
+          "recordVersions": [
+            "0.1"
+          ],
+          "resultSchemaVersion": "1",
+          "skills": [
+            "aqr-check",
+            "aqr-explain",
+            "aqr-profile-floor"
+          ],
+          "authorizationGranted": false
+        }
+      }
+    ]
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "aqr-check",
+      "name": "Check an Agent Quality Record",
+      "description": "Run the pinned checker on a record (level, profile floors, signature, release policy). Advisory only.",
+      "tags": [
+        "supergauge",
+        "aqr",
+        "verification",
+        "advisory"
+      ],
+      "examples": [
+        "{\"skill\": \"aqr-check\", \"arguments\": {\"recordJson\": \"{...}\", \"profile\": \"auto\", \"requireShip\": true}}"
+      ]
+    },
+    {
+      "id": "aqr-explain",
+      "name": "Explain what blocks a record",
+      "description": "List per-level, profile and release blockers with where to read more. Deterministic.",
+      "tags": [
+        "supergauge",
+        "aqr",
+        "explain",
+        "advisory"
+      ]
+    },
+    {
+      "id": "aqr-profile-floor",
+      "name": "Show a profile tier's floors",
+      "description": "Return published presence and structure requirements for a profile tier.",
+      "tags": [
+        "supergauge",
+        "profiles",
+        "floors"
+      ]
+    }
+  ]
+}

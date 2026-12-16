@@ -49,6 +49,11 @@
   expected AQRs, a verify skill, a fail-closed merge-guard hook, a handler-style
   validator and a reference projection under `examples/ofs/`. No OFS runtime
   compatibility is claimed.
+- Quality agent binding v1 (draft, `bindings/quality-agent/v1.md`): a
+  non-authorising MCP/A2A agent with tools `aqr_check`, `aqr_explain` and
+  `aqr_profile_floor`, results that always carry `authorizationGranted: false`
+  (`schema/quality-agent-result.schema.json`), an example A2A card, and a thin
+  stdlib MCP server `conformance/quality_agent.py` that runs the pinned checker.
 - Docs: draft, unsent proposal for a deterministic OFS `check` gate in
   `docs/proposals/ofs-check-gate.md`; SuperQode guide covers the factory path,
   RFC 0010 signing, floors and pinning.
