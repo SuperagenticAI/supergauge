@@ -35,6 +35,7 @@ python conformance/check.py record.yaml --level L1
 | Inspect AI | [`inspect.md`](inspect.md) | `.eval` / JSON eval logs (`EvalLog`) |
 | Jev / System One | [`jev-systemone.md`](jev-systemone.md) | Versioned model id, pack digest, Score/Noul/Choice answers, confidence |
 | SuperQode | [`superqode.md`](superqode.md) | Harness-protocol ledger, SystemOne tool_gate / rubric grades, promotion state |
+| Open Factory Spec (0.1, 0.2.0) | [`open-factory-spec.md`](open-factory-spec.md) | Factory tree, verify-stage evidence, `x-supergauge` extension, merge-guard hook |
 | A2A Agent Card (any emitter, e.g. SuperOptiX) | [`a2a-agent-card.md`](a2a-agent-card.md) | Reviewed card bytes, served well-known card, skill allowlist |
 
 ## Measure ids

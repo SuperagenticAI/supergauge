@@ -195,6 +195,10 @@ SuperGauge does not replace your evaluation runner.
   [`rfcs/0006-software-factory-binding.md`](rfcs/0006-software-factory-binding.md),
   [`rfcs/0007-factory-verification-measures.md`](rfcs/0007-factory-verification-measures.md),
   and [`rfcs/0008-software-factory-profile.md`](rfcs/0008-software-factory-profile.md).
+- **Open Factory Spec:** an `x-supergauge` extension, example OFS 0.1 and
+  0.2.0 factories, a merge-guard hook and a projection to AQR in
+  [`docs/emitters/open-factory-spec.md`](docs/emitters/open-factory-spec.md)
+  and [`examples/ofs/`](examples/ofs/). Not tested against any OFS runtime.
 - **Assurance export:** map existing AQR evidence to AIUC-1 (A008 / B010 / B006)
   and EU Art. 50 transparency checklists via
   [`packs/assurance-export.md`](packs/assurance-export.md). Export profiles are
