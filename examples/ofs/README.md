@@ -20,5 +20,12 @@ python examples/ofs/ofs_to_aqr.py examples/ofs/0.2.0/factory examples/ofs/0.2.0/
 python conformance/check.py /tmp/record.json --require-ship --profile auto
 ```
 
-The `checker` pin in both trees uses placeholder commit and sha256 values
-because `checker-v0.4.0` is not tagged yet; the validator warns about it.
+The `checker` pin in both trees is real: tag `checker-v0.4.0`, commit
+`d63d6efe408557d38001dbe35adab6e729ea2afc` and the sha256 of
+`conformance/check.py` at that commit. A factory tree cannot contain the sha of
+the commit that contains it, so the pin names the release commit that bumped
+the checker to 0.4.0. The tag `checker-v0.4.0` points at the next commit, which
+only updates these pins and docs; the checker files are byte-identical at both
+commits (`conformance/checker-files.sha256` matches). Verify the sha256, and
+accept the pinned commit when it is the tag commit or its parent with identical
+checker files.

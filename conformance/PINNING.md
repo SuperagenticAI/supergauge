@@ -76,3 +76,12 @@ point it at a developer checkout path; the clone above is the only input.
 Bump all three values together, re-run the corpus, and read the CHANGELOG for
 behaviour changes (for example, checker 0.4 prints `L4 (signature present, not
 verified)` until a key verifies the signature).
+
+## 6. Pins inside this repository
+
+The OFS example trees (`examples/ofs/*/factory/factory.yaml`) pin
+`checker-v0.4.0` with commit `d63d6efe408557d38001dbe35adab6e729ea2afc`, the
+release commit that set checker 0.4.0, and the sha256 of `conformance/check.py`
+there. The tagged commit comes after it and changes only example pins and
+docs, so the checker files are the same at both commits. Check the sha256
+rather than requiring the commit to equal the tag commit.

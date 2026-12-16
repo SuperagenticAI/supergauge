@@ -204,7 +204,7 @@ SuperGauge does not replace your evaluation runner.
   [`bindings/quality-agent/v1.md`](bindings/quality-agent/v1.md), with a stdlib
   MCP server at `conformance/quality_agent.py`. Advisory only; it can never
   authorise a release.
-- **GitHub Action:** `uses: SuperagenticAI/supergauge/.github/actions/aqr-check@<tag>`
+- **GitHub Action:** `uses: SuperagenticAI/supergauge/.github/actions/aqr-check@checker-v0.4.0`
   runs the pinned checker with a job summary; see
   [`.github/actions/aqr-check/action.yml`](.github/actions/aqr-check/action.yml).
 - **Assurance export:** map existing AQR evidence to AIUC-1 (Q4 2026-10-15 cut: A008 / B010 / B006, third-party testing, C002.4, D003.4)
