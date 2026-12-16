@@ -21,6 +21,16 @@
   rejected its old ship verdict, so it reached no level), and
   `l2-agent-card-supply-chain.yaml` is renamed `l3-agent-card-supply-chain.yaml`
   because it reaches L3. A test now pins every example's level to its filename.
+- RFC 0010 (draft): signing and approval contract. RFC 8785 canonical bytes,
+  a DSSE option (payloadType `application/vnd.supergauge.aqr+json`), `decision.signing`
+  (scheme, keyid, signer), `decision.approver` and `decision.approval`, `kind:id`
+  identities, and a record digest that a human approval binds to. Legacy
+  sorted-keys signatures still verify.
+- Checker: `--verify-signature` accepts a key directory or JSON keyring and DSSE
+  envelopes; new `--signing-payload`; reports `record_digest`, scheme, keyid,
+  signer and approver; blocks release for an `agent:` approver or a human approver
+  who did not sign. RFC 0010 schemes (`jcs`, `dsse`) require base64 signatures,
+  removing the legacy hex-or-base64 ambiguity.
 - Docs: conformance exit codes corrected (`--require-ship` exits `1`, not `2`).
 
 ## 0.3.0 — 2026-12-11

@@ -263,6 +263,8 @@ Maintained by [Superagentic AI](https://super-agentic.ai/super-gauge).
 [App verification 0.2](profiles/app-verification.md) adds machine-checkable
 coverage and candidate/configuration/evidence bindings.
 [RFC 0009](rfcs/0009-checked-app-verification-a2a.md) proposes the schema change.
+[RFC 0010](rfcs/0010-signing-and-approval-contract.md) proposes the signing and
+approval contract (RFC 8785 bytes, DSSE, `kind:id` approver identity).
 The [independent A2A profile](bindings/a2a/v1.md) defines opt-in record audit and
 evidence exchange. Conformance fixtures distinguish missing evidence, incomplete
 coverage and advisory model reviews from deterministic gates.
