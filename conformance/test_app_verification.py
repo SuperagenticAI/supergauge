@@ -35,4 +35,4 @@ def test_checker_identifies_version():
         text=True,
     )
     assert result.returncode == 0
-    assert "0.3.0" in result.stdout
+    assert "0.4.0" in result.stdout

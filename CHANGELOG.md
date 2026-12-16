@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-16
+
+- Checker version 0.4.0, tagged checker-v0.4.0. Collects the changes below
+  (PRs #8 to #13). The record format remains 0.1.
 - Checker: L3/L4 no longer accept placeholder signatures. A signature must use a
   known algorithm, decode, and have the right length; otherwise L4 fails as
   malformed. A well-formed signature is reported as present but not verified
