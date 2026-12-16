@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SuperagenticAI/supergauge/schema/quality-agent-result.schema.json",
+  "title": "SuperGauge quality agent result v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "tool",
+    "advisory",
+    "authorizationGranted",
+    "checker"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "tool": {
+      "enum": [
+        "aqr_check",
+        "aqr_explain",
+        "aqr_profile_floor"
+      ]
+    },
+    "advisory": {
+      "const": true
+    },
+    "authorizationGranted": {
+      "const": false
+    },
+    "checker": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "checkerExitCode": {
+      "type": "integer"
+    },
+    "meetsRequest": {
+      "type": "boolean"
+    },
+    "recordDigest": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "highestLevel": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        null
+      ]
+    },
+    "highestLevelLabel": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "signatureStatus": {
+      "enum": [
+        "absent",
+        "malformed",
+        "unverified",
+        "verified",
+        "invalid",
+        null
+      ]
+    },
+    "report": {
+      "type": "object"
+    },
+    "reached": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        null
+      ]
+    },
+    "target": {
+      "enum": [
+        "L1",
+        "L2",
+        "L3",
+        "L4"
+      ]
+    },
+    "targetMet": {
+      "type": "boolean"
+    },
+    "blocking": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "level",
+          "failure",
+          "readMore"
+        ]
+      }
+    },
+    "profileFailures": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "profileWarnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "releaseBlockers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "malformed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "profile": {
+      "type": "string"
+    },
+    "tier": {
+      "enum": [
+        "T0",
+        "T1",
+        "T2"
+      ]
+    },
+    "versions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "numericFloors": {},
+    "requirements": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "tool": {
+            "const": "aqr_check"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "checkerExitCode",
+          "meetsRequest",
+          "report"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tool": {
+            "const": "aqr_explain"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reached",
+          "target",
+          "targetMet",
+          "blocking"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tool": {
+            "const": "aqr_profile_floor"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "profile",
+          "tier",
+          "requirements"
+        ]
+      }
+    }
+  ]
+}

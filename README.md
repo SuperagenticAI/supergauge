@@ -199,6 +199,11 @@ SuperGauge does not replace your evaluation runner.
   0.2.0 factories, a merge-guard hook and a projection to AQR in
   [`docs/emitters/open-factory-spec.md`](docs/emitters/open-factory-spec.md)
   and [`examples/ofs/`](examples/ofs/). Not tested against any OFS runtime.
+- **Quality agent:** a non-authorising MCP/A2A binding (`aqr_check`,
+  `aqr_explain`, `aqr_profile_floor`) in
+  [`bindings/quality-agent/v1.md`](bindings/quality-agent/v1.md), with a stdlib
+  MCP server at `conformance/quality_agent.py`. Advisory only; it can never
+  authorise a release.
 - **Assurance export:** map existing AQR evidence to AIUC-1 (A008 / B010 / B006)
   and EU Art. 50 transparency checklists via
   [`packs/assurance-export.md`](packs/assurance-export.md). Export profiles are
