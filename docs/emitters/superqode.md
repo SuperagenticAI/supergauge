@@ -134,6 +134,49 @@ decision:
   rationale: "Example skeleton for SuperQode SystemOne projection."
 ```
 
+## Factory path (Open Factory Spec)
+
+When SuperQode runs or imports an OFS factory (SuperQode OFS 0.2.0 support
+reports `x-supergauge` as `not_declared`, `declared_unhandled` or `handled`),
+the AQR is produced by the factory's verify stage and the mapping is
+[`open-factory-spec.md`](open-factory-spec.md). For SuperQode specifically:
+
+| Need | Path in this repo |
+|---|---|
+| Extension schema a handler validates | `schema/x-supergauge.schema.json` |
+| Handler reference logic (sites in, diagnostics out) | `examples/ofs/x_supergauge.py` (`diagnostics_for_sites`) |
+| Projection from tree plus run evidence | `examples/ofs/ofs_to_aqr.py` |
+| Example trees and expected AQRs | `examples/ofs/0.1/`, `examples/ofs/0.2.0/` |
+| Merge guard hook | `examples/ofs/hooks/supergauge/` |
+
+A handler registered with `REGISTRY.register("x-supergauge", handler)` can
+convert each returned dict into SuperQode's own `Diagnostic`; the dict keys
+are `severity`, `code`, `path`, `pointer` and `message`.
+
+## Signing and approval (RFC 0010)
+
+Follow [RFC 0010](../../rfcs/0010-signing-and-approval-contract.md), section 9
+maps a hardware-key approval flow onto it. In short:
+
+- Produce the bytes to sign with `check.py record.json --signing-payload` or by
+  implementing RFC 8785 in one isolated function; set `decision.signing.scheme: jcs`.
+- Put the key in `decision.signing.keyid` (`sha256:<hex of SPKI DER digest>`)
+  and the person in `decision.approver` as `human:<id>`. `decision.actor` may
+  stay `p256:<key_id>`, but a `service:` or `ci:` actor plus the keyid is
+  clearer.
+- If the approval device signs an external challenge, the challenge must embed
+  the record digest, and its digest goes in `decision.approval.challenge_digest`,
+  not in `decision.reasons`.
+- Verify with `--verify-signature keyring.json --require-verified-signature`.
+
+## Floors and pinning
+
+Pass `--profile auto` (and `--tier` if needed) so the published floors in
+`profiles/floors/` are enforced; they are opt-in. Pin the checker by tag and
+sha256 as described in [`conformance/PINNING.md`](../../conformance/PINNING.md)
+and run `conformance/corpus/run_corpus.py --command` against SuperQode's own
+checker port to catch drift.
+
 ## Related registry ids
 
 `policy.hard_rules`, `safety.tool_abuse`, `safety.isolation`, `task.completion`,

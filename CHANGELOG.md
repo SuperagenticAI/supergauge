@@ -43,6 +43,15 @@
 - Examples: T2 examples now name a `human:` approver (re-signed), and two
   coding-agent examples carry the profile's mandatory gates.
 - Docs: conformance exit codes corrected (`--require-ship` exits `1`, not `2`).
+- Open Factory Spec adapter (OFS 0.1 and 0.2.0): mapping guide
+  `docs/emitters/open-factory-spec.md`, `schema/x-supergauge.schema.json`
+  (policy, verify-stage, merge-guard, task-set), example factory trees with
+  expected AQRs, a verify skill, a fail-closed merge-guard hook, a handler-style
+  validator and a reference projection under `examples/ofs/`. No OFS runtime
+  compatibility is claimed.
+- Docs: draft, unsent proposal for a deterministic OFS `check` gate in
+  `docs/proposals/ofs-check-gate.md`; SuperQode guide covers the factory path,
+  RFC 0010 signing, floors and pinning.
 
 ## 0.3.0 — 2026-12-11
 
