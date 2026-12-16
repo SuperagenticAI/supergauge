@@ -1,0 +1,70 @@
+name: aqr-check action self-test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ship record passes with floors
+        id: ship
+        uses: ./.github/actions/aqr-check
+        with:
+          record: examples/ofs/0.2.0/expected-aqr.json
+          require-ship: "true"
+          profile: auto
+
+      - name: Signed record verifies with keyring
+        uses: ./.github/actions/aqr-check
+        with:
+          record: conformance/fixtures/signing/valid/jcs-p256-human-approval.json
+          level: L4
+          keyring: conformance/fixtures/signing/keyring.json
+          require-verified-signature: "true"
+
+      - name: Tampered record must fail
+        id: tampered
+        continue-on-error: true
+        uses: ./.github/actions/aqr-check
+        with:
+          record: conformance/fixtures/signing/invalid/tampered-after-signing.json
+          level: L4
+          keyring: conformance/fixtures/signing/keyring.json
+          require-verified-signature: "true"
+
+      - name: Malformed record must fail with exit 3
+        id: malformed
+        continue-on-error: true
+        uses: ./.github/actions/aqr-check
+        with:
+          record: conformance/fixtures/malformed/superqode-aqr_factory_l4-assurance-string.json
+
+      - name: Assert outcomes
+        env:
+          SHIP_LEVEL: ${{ steps.ship.outputs.level }}
+          TAMPERED: ${{ steps.tampered.outcome }}
+          MALFORMED: ${{ steps.malformed.outcome }}
+          MALFORMED_CODE: ${{ steps.malformed.outputs.exit-code }}
+        run: |
+          test "$SHIP_LEVEL" = "L3"
+          test "$TAMPERED" = "failure"
+          test "$MALFORMED" = "failure"
+          test "$MALFORMED_CODE" = "3"
+
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet pyyaml jsonschema cryptography pytest
+      - run: python3 conformance/hash_checker_files.py --check
+      - run: python3 -m pytest -q conformance
+      - run: python3 conformance/corpus/run_corpus.py

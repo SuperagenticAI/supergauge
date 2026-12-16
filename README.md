@@ -204,7 +204,10 @@ SuperGauge does not replace your evaluation runner.
   [`bindings/quality-agent/v1.md`](bindings/quality-agent/v1.md), with a stdlib
   MCP server at `conformance/quality_agent.py`. Advisory only; it can never
   authorise a release.
-- **Assurance export:** map existing AQR evidence to AIUC-1 (A008 / B010 / B006)
+- **GitHub Action:** `uses: SuperagenticAI/supergauge/.github/actions/aqr-check@<tag>`
+  runs the pinned checker with a job summary; see
+  [`.github/actions/aqr-check/action.yml`](.github/actions/aqr-check/action.yml).
+- **Assurance export:** map existing AQR evidence to AIUC-1 (Q4 2026-10-15 cut: A008 / B010 / B006, third-party testing, C002.4, D003.4)
   and EU Art. 50 transparency checklists via
   [`packs/assurance-export.md`](packs/assurance-export.md). Export profiles are
   not scores and do not replace deterministic gates.

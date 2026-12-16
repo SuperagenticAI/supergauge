@@ -180,6 +180,8 @@ def check_l2(record: dict[str, Any], result: Result) -> None:
         result.fail("L2", failure)
     for failure in integrity_failures(record):
         result.fail("L2", failure)
+    for failure in binding_failures(record):
+        result.fail("L2", failure)
 
 
 def integrity_failures(record: dict[str, Any]) -> list[str]:
@@ -225,6 +227,29 @@ def integrity_failures(record: dict[str, Any]) -> list[str]:
                 f"ship verdict contradicts advisory judge {judge.get('id')} ({jv})"
             )
 
+    return failures
+
+
+def binding_failures(record: dict[str, Any]) -> list[str]:
+    """Optional evidence blocks must bind to the record they sit on.
+
+    Presence and digest equality only; these blocks never pass a gate on their own.
+    """
+    failures: list[str] = []
+    assurance = record.get("assurance") if isinstance(record.get("assurance"), dict) else {}
+    task_set = record.get("task_set") if isinstance(record.get("task_set"), dict) else {}
+    reported = {m.get("id") for m in record.get("measures") or [] if isinstance(m, dict)}
+    change = assurance.get("model_change")
+    if "reliability.model_change_regression" in reported and not isinstance(change, dict):
+        failures.append("reliability.model_change_regression reported without assurance.model_change baseline evidence")
+    if isinstance(change, dict) and change.get("manifest_digest") != task_set.get("manifest_digest"):
+        failures.append("assurance.model_change.manifest_digest differs from task_set.manifest_digest")
+    subject = record.get("subject") if isinstance(record.get("subject"), dict) else {}
+    candidate = subject.get("candidate") if isinstance(subject.get("candidate"), dict) else {}
+    known = {candidate.get("digest"), subject.get("harness_digest"), subject.get("code_digest")} - {None}
+    for i, att in enumerate(assurance.get("third_party") or []):
+        if isinstance(att, dict) and att.get("subject_digest") and att["subject_digest"] not in known:
+            failures.append(f"assurance.third_party[{i}].subject_digest matches no subject digest on this record")
     return failures
 
 

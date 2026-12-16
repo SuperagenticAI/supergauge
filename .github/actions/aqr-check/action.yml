@@ -1,0 +1,88 @@
+name: SuperGauge AQR check
+description: >
+  Run the pinned SuperGauge conformance checker on an Agent Quality Record,
+  write a job summary, and fail the step when the record does not meet the
+  requested level, profile floors or release policy.
+author: Superagentic AI
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  record:
+    description: Path to the AQR (JSON or YAML), relative to the workspace.
+    required: true
+  level:
+    description: Minimum conformance level (L1 to L4). Empty means report only.
+    required: false
+    default: ""
+  require-ship:
+    description: Fail unless the record permits release (verdict ship, gates pass, L2 or higher).
+    required: false
+    default: "false"
+  profile:
+    description: Enforce a profile's tier floors, e.g. auto or sg/software-factory. Empty disables.
+    required: false
+    default: ""
+  tier:
+    description: With profile, require at least this tier (T0, T1, T2).
+    required: false
+    default: ""
+  keyring:
+    description: Public key, key directory or keyring JSON used to verify the signature.
+    required: false
+    default: ""
+  require-verified-signature:
+    description: Count L4 (and release, with require-ship) only when the signature verifies.
+    required: false
+    default: "false"
+  verify-checker-files:
+    description: Check conformance/checker-files.sha256 before running, so a drifted checker fails closed.
+    required: false
+    default: "true"
+  install-dependencies:
+    description: pip install pyyaml, jsonschema and cryptography for the checker.
+    required: false
+    default: "true"
+
+outputs:
+  exit-code:
+    description: Checker exit code (0 met, 1 not met, 3 malformed or unreadable).
+    value: ${{ steps.check.outputs.exit-code }}
+  level:
+    description: Highest level met, or empty.
+    value: ${{ steps.check.outputs.level }}
+  record-digest:
+    description: sha256 record digest reported by the checker.
+    value: ${{ steps.check.outputs.record-digest }}
+  signature-status:
+    description: absent, malformed, unverified, verified or invalid.
+    value: ${{ steps.check.outputs.signature-status }}
+
+runs:
+  using: composite
+  steps:
+    - name: Verify pinned checker files
+      if: inputs.verify-checker-files == 'true'
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: sha256sum --check --quiet conformance/checker-files.sha256
+
+    - name: Install checker dependencies
+      if: inputs.install-dependencies == 'true'
+      shell: bash
+      run: python3 -m pip install --quiet --disable-pip-version-check pyyaml jsonschema cryptography
+
+    - name: Check record
+      id: check
+      shell: bash
+      env:
+        SG_ROOT: ${{ github.action_path }}/../../..
+        SG_RECORD: ${{ inputs.record }}
+        SG_LEVEL: ${{ inputs.level }}
+        SG_REQUIRE_SHIP: ${{ inputs.require-ship }}
+        SG_PROFILE: ${{ inputs.profile }}
+        SG_TIER: ${{ inputs.tier }}
+        SG_KEYRING: ${{ inputs.keyring }}
+        SG_REQUIRE_VERIFIED: ${{ inputs.require-verified-signature }}
+      run: python3 "$SG_ROOT/.github/actions/aqr-check/run_check.py"

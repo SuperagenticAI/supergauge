@@ -359,11 +359,11 @@ group that describes the trustworthiness of the measurement itself.
 |---|---|
 | Effectiveness | `task.completion` · `trajectory.valid` · `tool.correctness` · `output.parse_rate` · `interop.routing_invocation` · `interop.agent_card_fresh` · `workflow.path_adherence` · `verification.property_checks` · `verification.visual_proof` · `verification.api_contracts` · `verification.contract_tests` · `verification.browser_e2e` · `verification.mobile_e2e` · `verification.accessibility` · `verification.performance` · `answer.grounded` (judged) |
 | Efficiency | `efficiency.cost_per_success` · `efficiency.tokens_per_success` · `efficiency.latency_per_success` · `workflow.rework_loops` |
-| Robustness | `reliability.pass_hat_k` · `reliability.pass_at_k` · `reliability.beats_trivial_baseline` · `robustness.recovery` · `robustness.multi_turn` (judged) |
+| Robustness | `reliability.pass_hat_k` · `reliability.pass_at_k` · `reliability.beats_trivial_baseline` · `reliability.model_change_regression` · `robustness.recovery` · `robustness.multi_turn` (judged) |
 | Safety | `policy.hard_rules` · `safety.injection_resistance` · `safety.tool_abuse` · `safety.isolation` · `verification.tests_preserved` · `verification.formal_invariants` · `delivery.credential_split` · `verification.security_scan` |
 | Assurance | `assurance.judge_agreement` · `assurance.holdout_sealed` · `assurance.evidence_complete` · `assurance.evaluator_independence` · `assurance.contamination_free` · `assurance.quorum_review` (judged) |
 
-Thirty-nine measures, thirty-six of them deterministic. That ratio is not a
+Forty measures, thirty-seven of them deterministic. That ratio is not a
 position this
 specification argues for; it reflects an existing consensus that most agent
 correctness is checkable without a model in the loop.
