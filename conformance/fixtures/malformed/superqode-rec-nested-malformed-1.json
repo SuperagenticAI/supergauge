@@ -1,0 +1,64 @@
+{
+ "supergauge": "0.2.0",
+ "record_id": "rec-nested-malformed-1",
+ "emitted_at": "2026-12-02T22:00:00Z",
+ "profile": {
+  "id": "sg/software-factory",
+  "version": "0.2.0",
+  "tier": "T1"
+ },
+ "subject": {
+  "harness": "sq/coder",
+  "harness_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "authority": {
+   "grant_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  }
+ },
+ "task_set": {
+  "id": "ts-1",
+  "manifest_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "held_out": true,
+  "sealed": true,
+  "canary_ids": [
+   "canary-1"
+  ]
+ },
+ "measures": [
+  {
+   "id": "reliability.pass_hat_k",
+   "value": 0.9,
+   "k": "invalid"
+  },
+  {
+   "id": [
+    "unhashable"
+   ],
+   "value": 1.0
+  },
+  {
+   "id": "answer.grounded",
+   "value": 0.9
+  }
+ ],
+ "gates": [
+  {
+   "id": "verification.tests_preserved",
+   "result": "pass"
+  },
+  {
+   "id": [
+    "unhashable-gate"
+   ],
+   "result": "pass",
+   "floor": 0.5
+  }
+ ],
+ "assurance": {
+  "evaluator_independent": true,
+  "judge": "not-a-dict"
+ },
+ "decision": {
+  "verdict": "ship",
+  "actor": "owner"
+ }
+}

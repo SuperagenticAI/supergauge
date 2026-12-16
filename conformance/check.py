@@ -11,7 +11,12 @@ Reads one Agent Quality Record and reports the highest level it meets.
 Levels are cumulative and self-asserted. This script reproduces the claim; it
 issues no approval and prints no percentage.
 
-Requires: pyyaml. jsonschema is optional and, when present, is used for L1.
+Requires: pyyaml and jsonschema. Without jsonschema, L1 fails closed rather
+than falling back to a weaker check. cryptography is needed only for
+--verify-signature.
+
+Exit codes: 0 met, 1 below --level, release blocked, or signature invalid,
+3 the record could not be read or is malformed.
 """
 
 from __future__ import annotations
@@ -105,13 +110,12 @@ def check_l1(record: dict[str, Any], result: Result) -> None:
     try:
         import jsonschema
     except ImportError:
-        required = (
-            "supergauge record_id emitted_at profile subject "
-            "task_set measures gates assurance decision"
-        ).split()
-        for key in required:
-            if key not in record:
-                result.fail("L1", f"missing required block: {key}")
+        # Fail closed: a record is never reported schema-valid unchecked.
+        result.fail(
+            "L1",
+            "jsonschema is not installed, so schema validation was not performed "
+            "(pip install jsonschema)",
+        )
     else:
         schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         validator = jsonschema.Draft202012Validator(schema)
@@ -296,8 +300,11 @@ def check_l4(record: dict[str, Any], result: Result) -> None:
     decision = record.get("decision") or {}
     evidence = (record.get("assurance") or {}).get("evidence") or {}
 
-    if not decision.get("signature"):
+    status, _algo, detail = signature_shape(record)
+    if status == "absent":
         result.fail("L4", "record is unsigned")
+    elif status == "malformed":
+        result.fail("L4", f"decision.signature is malformed: {detail}")
     if not decision.get("rolls_back_to"):
         result.fail("L4", "no rollback target recorded")
     if not evidence.get("replayable"):
@@ -306,6 +313,132 @@ def check_l4(record: dict[str, Any], result: Result) -> None:
         result.fail("L4", "no ledger referenced")
     if not evidence.get("events"):
         result.fail("L4", "ledger referenced without an event count")
+
+
+SIGNATURE_ALGORITHMS = ("ed25519", "ecdsa-p256")
+
+
+def _der_ecdsa_ok(sig: bytes) -> bool:
+    """Minimal DER check for an ECDSA-Sig-Value: SEQUENCE { INTEGER r, INTEGER s }."""
+    if len(sig) < 8 or len(sig) > 72 or sig[0] != 0x30 or sig[1] != len(sig) - 2:
+        return False
+    pos = 2
+    for _ in range(2):
+        if pos + 2 > len(sig) or sig[pos] != 0x02:
+            return False
+        length = sig[pos + 1]
+        if length == 0 or length > 33 or pos + 2 + length > len(sig):
+            return False
+        pos += 2 + length
+    return pos == len(sig)
+
+
+def signature_shape(record: dict[str, Any]) -> tuple[str, str | None, str]:
+    """Classify decision.signature without keys.
+
+    Returns (status, algorithm, detail) where status is "absent", "malformed"
+    or "unverified". A well-formed signature is never reported as verified
+    here; only verify_signature() with a public key can do that.
+    """
+    decision = record.get("decision")
+    signature = decision.get("signature") if isinstance(decision, dict) else None
+    if signature is None or signature == "":
+        return "absent", None, "no decision.signature"
+    if not isinstance(signature, str):
+        return "malformed", None, "decision.signature must be a string"
+    if ":" not in signature:
+        return "malformed", None, "expected <algorithm>:<hex or base64>"
+    algo, encoded = signature.strip().split(":", 1)
+    algo = algo.lower()
+    if algo not in SIGNATURE_ALGORITHMS:
+        return "malformed", algo, f"unsupported algorithm {algo!r}"
+    candidates = _sig_candidates(algo, encoded)
+    if not candidates:
+        text = encoded.strip()
+        sizes = []
+        if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
+            sizes.append(len(text) // 2)
+        try:
+            sizes.append(len(base64.b64decode(text, validate=True)))
+        except Exception:
+            pass
+        if not sizes:
+            return "malformed", algo, "signature is not valid hex or base64"
+        got = " or ".join(str(n) for n in sorted(set(sizes)))
+        if algo == "ed25519":
+            return "malformed", algo, f"ed25519 signatures are 64 bytes, got {got}"
+        return (
+            "malformed",
+            algo,
+            f"ecdsa-p256 signatures are 64-byte r||s or DER, got {got} bytes",
+        )
+    raw = candidates[0]
+    if all(len(set(c)) <= 4 for c in candidates):
+        return "malformed", algo, "signature bytes are a repeated placeholder"
+    return "unverified", algo, "signature present, not verified"
+
+
+SHAPE_MAPPINGS = ("profile", "subject", "task_set", "assurance", "decision", "verification")
+
+
+def shape_errors(record: Any) -> list[str]:
+    """Type errors that make a record impossible to evaluate safely.
+
+    These are reported as malformed input instead of being left to raise
+    inside a level check. Schema validation still runs separately for L1.
+    """
+    if not isinstance(record, dict):
+        return [f"record must be a mapping at the top level, got {type(record).__name__}"]
+    errors: list[str] = []
+
+    def mapping(value: Any, where: str) -> bool:
+        if value is not None and not isinstance(value, dict):
+            errors.append(f"{where} must be a mapping, got {type(value).__name__}")
+            return False
+        return value is not None
+
+    def items(value: Any, where: str) -> list[dict[str, Any]]:
+        if value is None:
+            return []
+        if not isinstance(value, list):
+            errors.append(f"{where} must be a list, got {type(value).__name__}")
+            return []
+        good = []
+        for i, item in enumerate(value):
+            if not isinstance(item, dict):
+                errors.append(f"{where}[{i}] must be a mapping, got {type(item).__name__}")
+            else:
+                good.append(item)
+        return good
+
+    for block in SHAPE_MAPPINGS:
+        mapping(record.get(block), block)
+    for block in ("measures", "gates"):
+        for i, item in enumerate(items(record.get(block), block)):
+            ident = item.get("id")
+            if not isinstance(ident, str):
+                errors.append(f"{block}[{i}].id must be a string, got {type(ident).__name__}")
+            if "k" in item and (type(item["k"]) is not int):
+                errors.append(f"{block}[{i}].k must be an integer, got {type(item['k']).__name__}")
+    subject = record.get("subject")
+    if isinstance(subject, dict):
+        for key in ("candidate", "factory", "authority"):
+            mapping(subject.get(key), f"subject.{key}")
+    task_set = record.get("task_set")
+    if isinstance(task_set, dict) and task_set.get("canary_ids") is not None:
+        if not isinstance(task_set["canary_ids"], list):
+            errors.append("task_set.canary_ids must be a list")
+    assurance = record.get("assurance")
+    if isinstance(assurance, dict):
+        for key in ("integrity", "evidence", "judge"):
+            mapping(assurance.get(key), f"assurance.{key}")
+        integrity = assurance.get("integrity")
+        if isinstance(integrity, dict):
+            items(integrity.get("canaries"), "assurance.integrity.canaries")
+    decision = record.get("decision")
+    if isinstance(decision, dict):
+        items(decision.get("advisory_judges"), "decision.advisory_judges")
+    return errors
 
 
 def registered_measures() -> set[str]:
@@ -321,22 +454,42 @@ def canonical_signing_bytes(record: dict[str, Any]) -> bytes:
     return json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
 
 
-def _decode_sig_bytes(encoded: str) -> bytes:
+def _sig_shape_ok(algo: str, raw: bytes) -> bool:
+    if algo == "ed25519":
+        return len(raw) == 64
+    return len(raw) == 64 or _der_ecdsa_ok(raw)
+
+
+def _sig_candidates(algo: str, encoded: str) -> list[bytes]:
+    """Decodings of a legacy <alg>:<hex or base64> value that fit the algorithm.
+
+    The legacy form does not say which encoding it uses, and some base64 text
+    is also valid hex. Both decodings are tried and only those with the right
+    shape for the algorithm are kept, so a base64 signature that happens to
+    look like hex is not silently mis-decoded. RFC 0010 schemes avoid the
+    ambiguity by requiring base64.
+    """
     text = encoded.strip()
+    found: list[bytes] = []
     if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
-        return bytes.fromhex(text)
-    return base64.b64decode(text)
+        found.append(bytes.fromhex(text))
+    try:
+        found.append(base64.b64decode(text, validate=True))
+    except Exception:
+        pass
+    return [raw for raw in found if _sig_shape_ok(algo, raw)]
 
 
 def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
     """Verify decision.signature (ed25519 or ecdsa-p256) against a PEM or raw key file."""
-    signature = str((record.get("decision") or {}).get("signature") or "").strip()
-    if not signature or ":" not in signature:
-        return ["decision.signature is missing or malformed"]
+    status, algo, detail = signature_shape(record)
+    if status == "absent":
+        return ["decision.signature is missing"]
+    if status == "malformed":
+        return [f"decision.signature is malformed: {detail}"]
+    signature = str(record["decision"]["signature"]).strip()
     algo, encoded = signature.split(":", 1)
     algo = algo.lower()
-    if algo not in {"ed25519", "ecdsa-p256"}:
-        return [f"unsupported signature algorithm: {algo}"]
 
     try:
         from cryptography.exceptions import InvalidSignature
@@ -345,12 +498,12 @@ def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
     except ImportError:
         return ["cryptography package is required for --verify-signature"]
 
-    try:
-        sig_bytes = _decode_sig_bytes(encoded)
-    except Exception as exc:
-        return [f"invalid signature encoding: {exc}"]
+    candidates = _sig_candidates(algo, encoded)
 
-    key_bytes = pubkey_path.read_bytes()
+    try:
+        key_bytes = pubkey_path.read_bytes()
+    except OSError as exc:
+        return [f"unable to read public key {pubkey_path}: {exc.strerror or exc}"]
     payload = canonical_signing_bytes(record)
     try:
         if key_bytes.lstrip().startswith(b"-----BEGIN"):
@@ -364,14 +517,43 @@ def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
     except Exception as exc:
         return [f"unable to load public key {pubkey_path}: {exc}"]
 
+    if algo == "ed25519" and not isinstance(key, ed25519.Ed25519PublicKey):
+        return ["public key type does not match ed25519 signature"]
+    if algo == "ecdsa-p256" and (
+        not isinstance(key, ec.EllipticCurvePublicKey)
+        or not isinstance(key.curve, ec.SECP256R1)
+    ):
+        return ["public key type does not match ecdsa-p256 signature"]
+    errors: list[str] = []
+    for sig_bytes in candidates:
+        errors = _verify_candidate(key, algo, sig_bytes, payload)
+        if not errors:
+            return []
+    return errors
+
+
+def _verify_candidate(key: Any, algo: str, sig_bytes: bytes, payload: bytes) -> list[str]:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+
     try:
         if algo == "ed25519":
-            if not isinstance(key, ed25519.Ed25519PublicKey):
-                return ["public key type does not match ed25519 signature"]
             key.verify(sig_bytes, payload)
         else:
-            if not isinstance(key, ec.EllipticCurvePublicKey):
+            if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(
+                key.curve, ec.SECP256R1
+            ):
                 return ["public key type does not match ecdsa-p256 signature"]
+            if len(sig_bytes) == 64:
+                from cryptography.hazmat.primitives.asymmetric.utils import (
+                    encode_dss_signature,
+                )
+
+                sig_bytes = encode_dss_signature(
+                    int.from_bytes(sig_bytes[:32], "big"),
+                    int.from_bytes(sig_bytes[32:], "big"),
+                )
             key.verify(sig_bytes, payload, ec.ECDSA(hashes.SHA256()))
     except InvalidSignature:
         return ["cryptographic signature verification failed"]
@@ -400,7 +582,91 @@ def release_failures(record: dict[str, Any]) -> list[str]:
     return failures
 
 
-def main() -> int:
+EXIT_MET, EXIT_FAIL, EXIT_INPUT = 0, 1, 3
+
+
+class InputError(Exception):
+    """The record could not be read or parsed."""
+
+
+def read_record(path: Path) -> Any:
+    try:
+        return load(path)
+    except FileNotFoundError:
+        raise InputError(f"no such file: {path}") from None
+    except IsADirectoryError:
+        raise InputError(f"{path} is a directory, not a record") from None
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not UTF-8 text") from None
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}") from None
+    except json.JSONDecodeError as exc:
+        raise InputError(f"{path} is not valid JSON: {exc}") from None
+    except Exception as exc:  # yaml.YAMLError and friends
+        first = str(exc).strip().splitlines()[0] if str(exc).strip() else ""
+        raise InputError(f"{path} could not be parsed ({type(exc).__name__}): {first}") from None
+
+
+def evaluate(record: dict[str, Any], pubkey: Path | None = None) -> dict[str, Any]:
+    """Run every level check and return a structured report.
+
+    Never raises for record content: malformed input is reported, not crashed on.
+    """
+    result = Result()
+    malformed = shape_errors(record)
+    if malformed:
+        for err in malformed:
+            result.fail("L1", f"malformed record: {err}")
+        for lv in LEVELS[1:]:
+            result.fail(lv, "not evaluated: record is malformed")
+    else:
+        for lv, check in zip(LEVELS, (check_l1, check_l2, check_l3, check_l4)):
+            try:
+                check(record, result)
+            except Exception as exc:  # fail closed, never a traceback
+                malformed.append(f"{lv} check could not evaluate the record ({type(exc).__name__}: {exc})")
+                result.fail(lv, f"malformed record: {malformed[-1]}")
+
+    status, algo, detail = ("absent", None, "")
+    if not malformed:
+        status, algo, detail = signature_shape(record)
+    sig_errors: list[str] = []
+    if pubkey is not None:
+        if malformed:
+            sig_errors = ["record is malformed; signature not checked"]
+        else:
+            try:
+                sig_errors = verify_signature(record, pubkey)
+            except Exception as exc:
+                sig_errors = [f"signature verification error: {exc}"]
+        if sig_errors:
+            status = "invalid" if status == "unverified" else status
+        else:
+            status = "verified"
+    if status == "invalid":
+        result.fail("L4", "decision.signature does not verify against the given key")
+
+    return {
+        "result": result,
+        "malformed": malformed,
+        "signature": {
+            "status": status,
+            "algorithm": algo,
+            "verified": status == "verified",
+            "detail": detail if status in {"absent", "malformed", "unverified"} else "",
+            "errors": sig_errors,
+        },
+    }
+
+
+def level_label(level: str | None, signature_status: str) -> str:
+    """Never print a bare L4 unless the signature was verified with a key."""
+    if level == "L4" and signature_status != "verified":
+        return "L4 (signature present, not verified)"
+    return level or "none"
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Check an Agent Quality Record.")
     parser.add_argument(
         "--version", action="version", version=f"SuperGauge checker {CHECKER_VERSION}"
@@ -417,66 +683,112 @@ def main() -> int:
     parser.add_argument(
         "--verify-signature",
         type=Path,
+        metavar="KEY",
         help="verify decision.signature against a PEM or base64 public key file",
     )
+    parser.add_argument(
+        "--require-verified-signature",
+        action="store_true",
+        help=(
+            "treat L4 as met only when --verify-signature validates the signature; "
+            "with --require-ship, block release otherwise"
+        ),
+    )
+    parser.add_argument("--json", action="store_true", help="print a JSON report only")
     parser.add_argument("--quiet", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
-    record = load(args.record)
-    result = Result()
-    check_l1(record, result)
-    check_l2(record, result)
-    check_l3(record, result)
-    check_l4(record, result)
+    def say(line: str = "") -> None:
+        if not args.quiet and not args.json:
+            print(line)
 
-    if not args.quiet:
-        for lv in LEVELS:
-            failures = result.failures[lv]
-            mark = "pass" if not failures else "fail"
-            print(f"{lv}  {mark}")
-            for failure in failures:
-                print(f"      {failure}")
-
-        known = registered_measures()
-        if known:
-            unknown = [
-                m.get("id")
-                for m in record.get("measures") or []
-                if m.get("id") not in known
-                and not str(m.get("id", "")).startswith("x-")
-            ]
-            if unknown:
-                print(
-                    f"\nnote: measures not in the registry: {', '.join(map(str, unknown))}"
-                )
-
-        print(f"\nhighest level met: {result.level or 'none'}")
-
-    if args.require_ship:
-        blockers = release_failures(record)
-        if result.level is None or LEVELS.index(result.level) < LEVELS.index("L2"):
-            blockers.append("release requires L2 or higher")
-        if blockers:
-            if not args.quiet:
-                for blocker in blockers:
-                    print(f"release blocked: {blocker}")
-            return 1
-
-    if args.verify_signature:
-        sig_errors = verify_signature(record, args.verify_signature)
-        if sig_errors:
-            if not args.quiet:
-                for err in sig_errors:
-                    print(f"signature invalid: {err}")
-            return 1
+    try:
+        record = read_record(args.record)
+    except InputError as exc:
+        if args.json:
+            print(json.dumps({"checker_version": CHECKER_VERSION, "error": str(exc), "exit_code": EXIT_INPUT}))
         elif not args.quiet:
-            print("signature  valid")
+            print(f"error: {exc}", file=sys.stderr)
+        return EXIT_INPUT
 
-    if args.level:
+    if not isinstance(record, dict):
+        report = {"result": Result(), "malformed": shape_errors(record), "signature": {
+            "status": "absent", "algorithm": None, "verified": False, "detail": "", "errors": []}}
+        for lv in LEVELS:
+            report["result"].fail(lv, "malformed record: " + report["malformed"][0])
+    else:
+        report = evaluate(record, args.verify_signature)
+    result: Result = report["result"]
+    sig = report["signature"]
+    malformed = report["malformed"]
+
+    reached = result.level
+    if args.require_verified_signature and reached == "L4" and sig["status"] != "verified":
+        result.fail("L4", "signature not verified (--require-verified-signature)")
         reached = result.level
-        if reached is None or LEVELS.index(reached) < LEVELS.index(args.level):
-            return 1
-    return 0
+
+    for lv in LEVELS:
+        failures = result.failures[lv]
+        mark = "pass" if not failures else "fail"
+        if lv == "L4" and not failures:
+            mark += " (signature verified)" if sig["status"] == "verified" else " (signature present, not verified)"
+        say(f"{lv}  {mark}")
+        for failure in failures:
+            say(f"      {failure}")
+
+    unknown: list[str] = []
+    known = registered_measures()
+    if known and not malformed and isinstance(record, dict):
+        unknown = [
+            str(m.get("id"))
+            for m in record.get("measures") or []
+            if m.get("id") not in known and not str(m.get("id", "")).startswith("x-")
+        ]
+        if unknown:
+            say(f"\nnote: measures not in the registry: {', '.join(unknown)}")
+
+    say(f"\nsignature: {sig['status']}" + (f" ({sig['detail']})" if sig["detail"] else ""))
+    for err in sig["errors"]:
+        say(f"signature invalid: {err}")
+    if sig["status"] == "unverified":
+        say("note: pass --verify-signature KEY to verify the signature cryptographically")
+    say(f"highest level met: {level_label(reached, sig['status'])}")
+
+    blockers: list[str] = []
+    if args.require_ship and not malformed:
+        blockers = release_failures(record)
+        if reached is None or LEVELS.index(reached) < LEVELS.index("L2"):
+            blockers.append("release requires L2 or higher")
+        if args.require_verified_signature and sig["status"] != "verified":
+            blockers.append("release requires a signature verified with --verify-signature")
+    elif args.require_ship:
+        blockers = ["release blocked: record is malformed"]
+    for blocker in blockers:
+        say(f"release blocked: {blocker}")
+
+    if malformed:
+        code = EXIT_INPUT
+    elif blockers or sig["errors"]:
+        code = EXIT_FAIL
+    elif args.level and (reached is None or LEVELS.index(reached) < LEVELS.index(args.level)):
+        code = EXIT_FAIL
+    else:
+        code = EXIT_MET
+
+    if args.json:
+        print(json.dumps({
+            "checker_version": CHECKER_VERSION,
+            "record_id": record.get("record_id") if isinstance(record, dict) else None,
+            "highest_level": reached,
+            "highest_level_label": level_label(reached, sig["status"]),
+            "levels": {lv: {"pass": not result.failures[lv], "failures": result.failures[lv]} for lv in LEVELS},
+            "malformed": malformed,
+            "signature": sig,
+            "unregistered_measures": unknown,
+            "release": {"checked": args.require_ship, "permitted": args.require_ship and not blockers, "blockers": blockers},
+            "exit_code": code,
+        }, indent=2))
+    return code
 
 
 if __name__ == "__main__":

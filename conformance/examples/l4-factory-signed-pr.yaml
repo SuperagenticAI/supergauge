@@ -99,4 +99,4 @@ decision:
   advisory_judges:
     - {id: security-reviewer, model: claude-opus-5, verdict: no_objection}
   rolls_back_to: sha256:5555555555555555555555555555555555555555555555555555555555555555
-  signature: "ecdsa-p256:3045022100a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  signature: "ecdsa-p256:MEYCIQCG0yBRc7bGytBJxgIb97921uGFg1x90DNLtgrZT9l7BwIhAIVpMnvUxsg6J7QD4R74zTb4K13pWAoHFfwkV1U82nEh"

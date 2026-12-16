@@ -430,6 +430,11 @@ and the conformance suite in `conformance/` reproduces the claim.
 | **L3 — Calibrated** | Reliability reported as `pass^k`; judge version pinned with a human-agreement record; `assurance.evaluator_independence` asserted |
 | **L4 — Verifiable** | Record signed, and independently replayable from the referenced ledger by a party that did not run it |
 
+A checker MUST NOT report L4 for a signature it has not verified as if it had.
+The reference checker reports a well-formed but unchecked signature as
+`L4 (signature present, not verified)` and rejects placeholder or malformed
+signatures outright.
+
 When a profile requires supply-chain evidence, L2 additionally expects
 `supply_chain.aibom_digest` covering models and tools in scope, and L4
 expects signed BOM and provenance digests that verify independently (see
