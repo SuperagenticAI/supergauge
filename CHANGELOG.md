@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- Checker: L3/L4 no longer accept placeholder signatures. A signature must use a
+  known algorithm, decode, and have the right length; otherwise L4 fails as
+  malformed. A well-formed signature is reported as present but not verified
+  unless `--verify-signature` validates it, and a bare L4 is printed only then.
+- Checker: add `--require-verified-signature`, `--json`, and a `signature`
+  status in every report.
+- Checker: malformed records and unreadable files fail with clear messages and
+  exit code 3 instead of a traceback. Regression fixtures cover the SuperQode
+  records `aqr_factory_l4` (string `assurance`) and `rec-nested-malformed-1`.
+- Checker: L1 fails closed when `jsonschema` is not installed.
+- Examples: the L4 examples now carry real signatures from committed test
+  public keys (`conformance/keys/`), replacing placeholder strings.
+- Docs: conformance exit codes corrected (`--require-ship` exits `1`, not `2`).
+
 ## 0.3.0 — 2026-12-11
 
 - Add checked application profile 0.2 and candidate/configuration/evidence bindings.

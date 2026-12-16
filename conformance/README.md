@@ -13,13 +13,25 @@ python conformance/check.py path/to/record.yaml --level L2 --require-ship
                                          # exit 2 unless decision.verdict is ship
 ```
 
-Exit codes: `0` met, `1` below the requested `--level`, `2` verdict is not
-`ship` under `--require-ship`. `--require-ship` is checked first, so a hold
-record exits `2` even when it also falls below the level.
+Exit codes:
 
-`jsonschema` is optional. Without it the L1 check falls back to verifying that
-the eight required blocks are present, which is weaker; install it for a full
-L1 result.
+| Code | Meaning |
+|---|---|
+| `0` | Requested level met (or no level requested), release permitted when `--require-ship` is set |
+| `1` | Below `--level`, release blocked under `--require-ship`, or `--verify-signature` failed |
+| `3` | The record could not be read, is not a mapping, or is malformed (a block or id has the wrong type) |
+
+Malformed input never produces a traceback. Each problem is printed as a
+`malformed record:` line (or `error:` on stderr for an unreadable file), and
+levels above L1 are reported as not evaluated.
+
+`jsonschema` is required for L1. Without it L1 fails closed with an explicit
+message instead of falling back to a weaker check, so an environment without
+the dependency can never report a schema-valid record it did not validate.
+`cryptography` is needed only for `--verify-signature`.
+
+`--json` prints a single machine-readable report (levels, failures, signature
+status, release blockers, exit code) and nothing else.
 
 ## What each level checks
 
@@ -28,7 +40,32 @@ L1 result.
 | **L1** | Validates against `schema/agent-quality-record.schema.json`, and the digests are full sha256 values, so a placeholder is caught |
 | **L2** | Gates present and none of them model-graded; held-out split sealed, sized and fingerprinted; contamination probes recorded; no ship verdict over a failing gate; every gate with a floor points at a measure the record reports |
 | **L3** | `reliability.pass_hat_k` reported with k of at least 2; `evaluator_independent` asserted; where any measure is model-graded, a judge record pinning an id, a model and a human agreement statistic |
-| **L4** | Signed, a rollback target recorded, and a referenced ledger marked replayable with an event count |
+| **L4** | A well-formed signature (known algorithm, correct length, not a placeholder), a rollback target recorded, and a referenced ledger marked replayable with an event count. Reported as `L4 (signature present, not verified)` unless `--verify-signature` validates it |
+
+## Signature status
+
+Every report carries a signature status:
+
+| Status | Meaning |
+|---|---|
+| `absent` | No `decision.signature`. L4 fails |
+| `malformed` | Unknown algorithm, not hex or base64, wrong length for the algorithm (ed25519 is 64 bytes; ecdsa-p256 is 64-byte r and s or DER), or repeated placeholder bytes. L4 fails |
+| `unverified` | Well formed, but no key was given. L4 is printed as `L4 (signature present, not verified)` |
+| `verified` | `--verify-signature KEY` validated it. Only now is a bare `L4` printed |
+| `invalid` | `--verify-signature KEY` was given and verification failed. L4 fails and the exit code is `1` |
+
+```bash
+python conformance/check.py record.yaml --verify-signature owner.pub.pem
+python conformance/check.py record.yaml --level L4 --require-ship \
+    --require-verified-signature --verify-signature owner.pub.pem
+```
+
+`--require-verified-signature` makes L4 count only when the signature verified,
+and under `--require-ship` blocks release otherwise. Use it wherever an L4 claim
+gates a release.
+
+`keys/` holds the public halves of the test keys that sign the L4 examples.
+They exist only so the examples verify; never trust them for a real release.
 
 ## Evidence verification
 

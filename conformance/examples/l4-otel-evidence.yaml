@@ -56,4 +56,4 @@ decision:
   options: ["promote", "extend canary to 25%", "reject"]
   rationale: "Held-out completion 0.83 against a 0.80 floor; pass^5 0.66 against 0.60."
   rolls_back_to: sha256:c120737106c0cd7a39102797cba5528781586a70469c289d3119c7f3dc4507e7
-  signature: "ed25519:3045022100c1e4b6d8f0a3c5e7b9d1f4a6c8e0b3d5f7a9"
+  signature: "ed25519:ac56f86a2d8a5ccb19e8a59a3667dce4ed669a3d73d523a96e412bc3300467501bc46d243839b04128e6bb6087dfa60b405c4fee12fbf9ca86b4ec8b1114670d"

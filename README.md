@@ -129,11 +129,16 @@ endorsement would quietly remove.
 ```bash
 pip install pyyaml jsonschema
 python conformance/check.py record.yaml --level L2 --require-ship
-python conformance/check.py record.yaml --level L4 --verify-signature owner.pub
+python conformance/check.py record.yaml --level L4 --verify-signature owner.pub \
+    --require-verified-signature
 ```
 
 `--level` checks conformance. `--require-ship` also requires a recorded ship
-decision, a named actor and passing gates, with L2 as the minimum. The release
+decision, a named actor and passing gates, with L2 as the minimum. A signature
+is reported as present but not verified unless `--verify-signature` checks it,
+so a bare L4 is printed only for a verified record; add
+`--require-verified-signature` wherever L4 gates a release. Malformed records
+fail with exit code 3 and a readable reason, never a traceback. The release
 system authenticates the approver and binds the record to the candidate.
 
 For an existing evaluation stack, start with the

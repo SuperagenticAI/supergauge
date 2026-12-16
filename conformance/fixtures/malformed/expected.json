@@ -1,0 +1,22 @@
+{
+  "superqode-aqr_factory_l4-assurance-string.json": {
+    "exit": 3,
+    "messages": ["malformed record: assurance must be a mapping, got str"]
+  },
+  "superqode-rec-nested-malformed-1.json": {
+    "exit": 3,
+    "messages": [
+      "malformed record: measures[0].k must be an integer, got str",
+      "malformed record: measures[1].id must be a string, got list",
+      "malformed record: gates[1].id must be a string, got list",
+      "malformed record: assurance.judge must be a mapping, got str"
+    ]
+  },
+  "superqode-aqr_factory_l4-placeholder-signature.json": {
+    "exit": 0,
+    "messages": [
+      "decision.signature is malformed: ed25519 signatures are 64 bytes, got 32",
+      "highest level met: L3"
+    ]
+  }
+}
