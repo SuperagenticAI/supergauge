@@ -53,6 +53,37 @@ explicitly when claiming them:
 Emitters MUST NOT use an exception claim to skip deterministic gates the profile
 still requires (sandbox, tool abuse, isolation, and so on).
 
+## Structured disclosure and delegation fields (optional)
+
+`export.transparency` records the facts above per interface so an auditor
+does not have to parse `decision.rationale`. All fields are optional
+checklist evidence, never a gate and never a legal determination.
+
+| Field | Meaning |
+|---|---|
+| `surfaces[].interface` | Interface name (for example `chat-web`, `voice`, `tool-api`) |
+| `surfaces[].natural_person` | Whether a natural person interacts on this interface |
+| `surfaces[].disclosure` | `before-interaction`, `in-band`, `label`, `not-required-machine-to-machine` or `not-applicable` |
+| `surfaces[].disclosure_digest` | Digest of the disclosure text or UI asset shown |
+| `surfaces[].content_marking` | `machine-readable`, `visible-label`, `both`, `none` or `not-applicable` |
+| `surfaces[].marking_check` | Gate or measure id that checks the marking deterministically |
+| `delegation.principal` | Who the agent acts for, as an RFC 0010 identity (`human:`, `org:`, ...) |
+| `delegation.delegated_by` | Who granted the authority, when different |
+| `delegation.acting_on_behalf` | Whether the agent acts for the principal toward third parties |
+| `delegation.scope_digest` | Digest of the delegated authority (grants, spending limits) |
+| `delegation.disclosed_to_counterparty` | Whether third parties are told they deal with an AI acting for the principal |
+
+```yaml
+export:
+  transparency:
+    surfaces:
+      - {interface: chat-web, natural_person: true, disclosure: before-interaction, content_marking: visible-label, marking_check: policy.hard_rules}
+      - {interface: tool-api, natural_person: false, disclosure: not-required-machine-to-machine, content_marking: not-applicable}
+    delegation: {principal: "human:account-owner@example.com", acting_on_behalf: true, disclosed_to_counterparty: true}
+```
+
+The same surfaces support AIUC-1 E016.1 (AI disclosure) in `packs/aiuc-1.md`.
+
 ## Example export claim
 
 ```yaml

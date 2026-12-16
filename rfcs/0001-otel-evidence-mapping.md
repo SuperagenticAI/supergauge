@@ -160,6 +160,49 @@ An export or store of OpenTelemetry spans/events that includes the required
 attributes above for every run referenced by a deterministic measure on the
 record. The AQR continues to carry `assurance.evidence.{ledger,format,events,replayable}` as today.
 
+## Mapping v2: GenAI semantic conventions v0.1.0
+
+Revision 2 of this mapping pins the upstream GenAI conventions instead of
+"widely deployed" names. Pin: [`open-telemetry/semantic-conventions-genai`
+`v0.1.0`](https://github.com/open-telemetry/semantic-conventions-genai/releases/tag/v0.1.0)
+(tag commit `d0e74ba6c48bcc4ded473b1828a8212f06b23753`, published 21 November
+2026, the first standalone release; it depends on semantic-conventions v1.45.0).
+
+**Stability.** Every attribute in that release's model is at **Development**
+stability (281 of 281 `stability:` entries). Development attributes can change
+or disappear in any release. SuperGauge therefore uses them as **evidence
+pointers only**: they help a replayer find the spans for a run, tool call or
+agent. They never define a measure, and no gate result depends on an upstream
+attribute keeping its name. The `sg.*` attributes above stay authoritative for
+replay.
+
+Emitters following v2 SHOULD set `assurance.evidence.semconv: genai/v0.1.0` on
+the record. The `format` stays `opentelemetry/1.x`.
+
+| Purpose | v0.1.0 name (Development) | Notes |
+|---|---|---|
+| Agent or workflow entrypoint span | `gen_ai.invoke_agent.internal` span type | v0.1.0 merged the former `invoke_workflow` span into this span; `gen_ai.operation.name` stays `invoke_workflow` for workflows |
+| Agent or workflow name | `gen_ai.agent.name` | Replaces `gen_ai.workflow.name`, which v0.1.0 removed. Do not emit or read `gen_ai.workflow.name` |
+| Operation | `gen_ai.operation.name` | `invoke_agent`, `invoke_workflow`, `execute_tool`, and so on |
+| Remote agent call | `gen_ai.client.invoke_agent` span type | For out-of-process agents |
+| Tool call span | `gen_ai.execute_tool` span type, `gen_ai.tool.name` | Pointer to the span; `sg.tool.*` still carries replay facts |
+| Tool call id, arguments, result | `gen_ai.tool.call.id`, `gen_ai.tool.call.arguments`, `gen_ai.tool.call.result` | May be used to locate `sg.tool.call_id`; when both exist they MUST agree |
+| Conversation | `gen_ai.conversation.id` | Pointer only |
+| Agent id | `gen_ai.agent.id` | v0.1.0 removed it from internal agent spans; do not rely on it there |
+
+Changes from revision 1 that affect emitters:
+
+1. Stop emitting a separate `invoke_workflow` span; use
+   `gen_ai.invoke_agent.internal` with `gen_ai.operation.name: invoke_workflow`.
+2. Replace `gen_ai.workflow.name` with `gen_ai.agent.name`.
+3. Token usage moved to `gen_ai.client.inference.operation.input_tokens` and
+   `output_tokens` histograms. The efficiency measures still take their values
+   from the record, not from these metrics.
+
+A replayer that finds only the upstream names and none of the `sg.*` attributes
+for a gated measure MUST treat that measure as not replayable
+(`assurance.evidence_complete: false`), as in Failure cases.
+
 ## Cost
 
 No additional agent runs. Export cost is whatever the emitter already pays to

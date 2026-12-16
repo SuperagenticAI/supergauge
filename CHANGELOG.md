@@ -54,6 +54,23 @@
   `aqr_profile_floor`, results that always carry `authorizationGranted: false`
   (`schema/quality-agent-result.schema.json`), an example A2A card, and a thin
   stdlib MCP server `conformance/quality_agent.py` that runs the pinned checker.
+- GitHub Action `.github/actions/aqr-check` (composite): verifies the pinned
+  checker files, runs `check.py`, writes a job summary and step outputs, and
+  fails on unmet level, floors or `--require-ship`. Self-test workflow
+  ready to move into `.github/workflows/` (`.github/actions/aqr-check/selftest/`).
+- RFC 0001 mapping v2 pinned to OpenTelemetry semantic-conventions-genai
+  v0.1.0 (all attributes Development, evidence pointers only):
+  `invoke_workflow` folded into `gen_ai.invoke_agent.internal`,
+  `gen_ai.workflow.name` replaced by `gen_ai.agent.name`; optional
+  `assurance.evidence.semconv`.
+- AIUC-1 pack revalidated for the Q4 2026-10-15 cut (supersedes #7) with rows
+  for per-principle third-party testing, C002.4, D003.4, E016.1 and E006.2.
+  New optional `assurance.third_party[]` and `assurance.model_change`, and the
+  deterministic measure `reliability.model_change_regression` (forty measures,
+  thirty-seven deterministic). The checker fails L2 when these blocks do not
+  bind to the record.
+- EU Art. 50 pack: optional `export.transparency` disclosure surfaces and
+  delegation fields.
 - Docs: draft, unsent proposal for a deterministic OFS `check` gate in
   `docs/proposals/ofs-check-gate.md`; SuperQode guide covers the factory path,
   RFC 0010 signing, floors and pinning.
