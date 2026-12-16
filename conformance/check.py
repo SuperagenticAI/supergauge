@@ -996,6 +996,140 @@ def evaluate(
     }
 
 
+# ---------------------------------------------------------------------------
+# Profile floors (machine-readable tier requirements)
+# ---------------------------------------------------------------------------
+
+FLOORS_DIR = SPEC_ROOT / "profiles" / "floors"
+TIERS = ("T0", "T1", "T2")
+
+
+def available_profiles() -> list[str]:
+    return sorted(f"sg/{p.stem}" for p in FLOORS_DIR.glob("*.yaml"))
+
+
+def load_floors(profile_id: str) -> dict[str, Any]:
+    if not isinstance(profile_id, str) or not profile_id.startswith("sg/"):
+        raise InputError(f"no floors for profile {profile_id!r}")
+    path = FLOORS_DIR / f"{profile_id[3:]}.yaml"
+    if not path.is_file():
+        raise InputError(
+            f"no floors published for {profile_id}; known: {', '.join(available_profiles())}"
+        )
+    import yaml
+
+    floors = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(floors, dict) or floors.get("profile") != profile_id:
+        raise InputError(f"{path} does not describe {profile_id}")
+    return floors
+
+
+def tier_requirements(floors: dict[str, Any], tier: str) -> dict[str, Any]:
+    """Flatten a tier and everything it extends into one requirement set."""
+    merged: dict[str, Any] = {}
+    chain = []
+    current: str | None = tier
+    while current:
+        spec = (floors.get("tiers") or {}).get(current) or {}
+        chain.append(spec)
+        current = spec.get("extends")
+    for spec in reversed(chain):
+        for key, value in spec.items():
+            if key == "extends":
+                continue
+            if isinstance(value, list):
+                merged[key] = list(merged.get(key, [])) + [v for v in value if v not in merged.get(key, [])]
+            else:
+                merged[key] = value
+    return merged
+
+
+def _field(record: dict[str, Any], dotted: str) -> Any:
+    node: Any = record
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def profile_floor_failures(
+    record: dict[str, Any],
+    profile_id: str,
+    tier: str | None,
+    reached: str | None,
+    signature_status: str,
+) -> dict[str, Any]:
+    """Check a record against a profile's machine-readable tier floors.
+
+    The applied tier is the higher of the declared and requested tiers: a
+    profile may demand more than its tier, never less (SPEC section 4.4).
+    """
+    floors = load_floors(profile_id)
+    declared = record.get("profile") if isinstance(record.get("profile"), dict) else {}
+    failures: list[str] = []
+    warnings: list[str] = []
+    if declared.get("id") != profile_id:
+        failures.append(f"record declares profile {declared.get('id')!r}, not {profile_id}")
+    if declared.get("version") not in floors.get("versions", []):
+        failures.append(
+            f"no floors published for {profile_id} version {declared.get('version')!r} "
+            f"(published: {', '.join(floors.get('versions', []))})"
+        )
+    declared_tier = declared.get("tier") if declared.get("tier") in TIERS else None
+    if declared_tier is None:
+        failures.append(f"record declares no valid tier (got {declared.get('tier')!r})")
+    candidates = [t for t in (declared_tier, tier) if t]
+    applied = max(candidates, key=TIERS.index) if candidates else "T0"
+    if tier and declared_tier and TIERS.index(declared_tier) < TIERS.index(tier):
+        failures.append(f"record declares {declared_tier} but {tier} was required")
+    req = tier_requirements(floors, applied)
+
+    gate_ids = {g.get("id") for g in record.get("gates") or [] if isinstance(g, dict)}
+    for gid in req.get("gates", []):
+        if gid not in gate_ids:
+            failures.append(f"{applied} requires gate {gid}")
+    for group in req.get("any_gates", []):
+        if not gate_ids.intersection(group):
+            failures.append(f"{applied} requires one of gates {', '.join(group)}")
+    for gid in req.get("recommended_gates", []):
+        if gid not in gate_ids:
+            warnings.append(f"{applied} recommends gate {gid} where applicable")
+    for path in req.get("required_fields", []):
+        if _field(record, path) in (None, "", []):
+            failures.append(f"{applied} requires {path}")
+    for path in req.get("recommended_fields", []):
+        if _field(record, path) in (None, "", []):
+            warnings.append(f"{applied} recommends {path}")
+    decision = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+    for name in req.get("decision_fields", []):
+        if decision.get(name) in (None, "", []):
+            failures.append(f"{applied} requires decision.{name}")
+    kind = req.get("approver_kind")
+    if kind:
+        approver = decision.get("approver")
+        if not isinstance(approver, str) or not approver.startswith(kind + ":"):
+            failures.append(f"{applied} requires decision.approver of kind {kind} (RFC 0010)")
+    sig_rule = req.get("signature")
+    if sig_rule == "verified" and signature_status != "verified":
+        failures.append(
+            f"{applied} requires a signature verified with --verify-signature (status: {signature_status})"
+        )
+    elif sig_rule == "present" and signature_status not in {"unverified", "verified"}:
+        failures.append(f"{applied} requires a well-formed signature (status: {signature_status})")
+    min_level = req.get("min_level")
+    if min_level and (reached is None or LEVELS.index(reached) < LEVELS.index(min_level)):
+        failures.append(f"{applied} requires conformance level {min_level} (reached: {reached or 'none'})")
+    return {
+        "profile": profile_id,
+        "version": declared.get("version"),
+        "tier_declared": declared_tier,
+        "tier_applied": applied,
+        "failures": failures,
+        "warnings": warnings,
+    }
+
+
 def level_label(level: str | None, signature_status: str) -> str:
     """Never print a bare L4 unless the signature was verified with a key."""
     if level == "L4" and signature_status != "verified":
@@ -1033,6 +1167,16 @@ def main(argv: list[str] | None = None) -> int:
             "treat L4 as met only when --verify-signature validates the signature; "
             "with --require-ship, block release otherwise"
         ),
+    )
+    parser.add_argument(
+        "--profile",
+        metavar="ID",
+        help="also enforce a profile's tier floors (profiles/floors/); 'auto' uses the record's declared profile",
+    )
+    parser.add_argument(
+        "--tier",
+        choices=("T0", "T1", "T2"),
+        help="with --profile, require at least this tier (default: the declared tier)",
     )
     parser.add_argument("--json", action="store_true", help="print a JSON report only")
     parser.add_argument(
@@ -1132,6 +1276,26 @@ def main(argv: list[str] | None = None) -> int:
         say("note: pass --verify-signature KEY to verify the signature cryptographically")
     say(f"highest level met: {level_label(reached, sig['status'])}")
 
+    floors_report = None
+    if args.tier and not args.profile:
+        parser.error("--tier needs --profile")
+    if args.profile and not malformed:
+        profile_id = args.profile
+        if profile_id == "auto":
+            declared = record.get("profile") if isinstance(record.get("profile"), dict) else {}
+            profile_id = declared.get("id")
+        try:
+            floors_report = profile_floor_failures(record, profile_id, args.tier, reached, sig["status"])
+        except InputError as exc:
+            floors_report = {"profile": profile_id, "failures": [str(exc)], "warnings": [],
+                             "tier_declared": None, "tier_applied": None, "version": None}
+        say(f"\nprofile {floors_report['profile']} {floors_report.get('tier_applied') or ''}: "
+            + ("pass" if not floors_report["failures"] else "fail"))
+        for failure in floors_report["failures"]:
+            say(f"      {failure}")
+        for warning in floors_report["warnings"]:
+            say(f"      warning: {warning}")
+
     blockers: list[str] = []
     if args.require_ship and not malformed:
         blockers = release_failures(record)
@@ -1146,7 +1310,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if malformed:
         code = EXIT_INPUT
-    elif blockers or sig["errors"]:
+    elif blockers or sig["errors"] or (floors_report and floors_report["failures"]):
         code = EXIT_FAIL
     elif args.level and (reached is None or LEVELS.index(reached) < LEVELS.index(args.level)):
         code = EXIT_FAIL
@@ -1164,6 +1328,7 @@ def main(argv: list[str] | None = None) -> int:
             "malformed": malformed,
             "signature": sig,
             "unregistered_measures": unknown,
+            "profile_floors": floors_report,
             "release": {"checked": args.require_ship, "permitted": args.require_ship and not blockers, "blockers": blockers},
             "exit_code": code,
         }, indent=2))

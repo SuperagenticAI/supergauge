@@ -66,7 +66,7 @@ Both are good RFC candidates. See `rfcs/0000-template.md`.
 
 **This profile publishes no floors at version 0.1.**
 
-Under SPEC §4.3 a profile may publish a floor only once engagements or published
+Under SPEC `4.3 a profile may publish a floor only once engagements or published
 research stand behind it. Nothing yet does for coding agents across the range of
 repositories this profile is meant to cover, and a number invented to look
 authoritative would be worse than none: implementers would conform to it, and it
@@ -102,6 +102,11 @@ record judged scores, and apply a soft `decision.hold` on low confidence.
 Those signals are advisory for this profile: they do not add mandatory gates at
 `0.1`. See
 [`rfcs/0004-jev-systemone-interop.md`](../rfcs/0004-jev-systemone-interop.md).
+
+## Machine-readable floors
+
+`profiles/floors/coding-agent.yaml` encodes this profile's tier requirements. Check a
+record with `python conformance/check.py RECORD --profile sg/coding-agent`.
 
 ## Changelog
 

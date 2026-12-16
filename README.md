@@ -138,7 +138,10 @@ decision, a named actor and passing gates, with L2 as the minimum. A signature
 is reported as present but not verified unless `--verify-signature` checks it,
 so a bare L4 is printed only for a verified record; add
 `--require-verified-signature` wherever L4 gates a release. Malformed records
-fail with exit code 3 and a readable reason, never a traceback. The release
+fail with exit code 3 and a readable reason, never a traceback.
+`--profile auto` enforces the declared profile's tier floors
+(`profiles/floors/`). Emitters pin the checker by tag and sha256 and run the
+golden corpus; see [`conformance/PINNING.md`](conformance/PINNING.md). The release
 system authenticates the approver and binds the record to the candidate.
 
 For an existing evaluation stack, start with the

@@ -61,11 +61,16 @@ Every `sg/software-factory` record SHOULD bind:
 ## Advisory signals (never gates)
 
 - Model judges (`decision.advisory_judges[]`) may `hold`, `reject`, or record `no_objection`. They MUST NEVER approve or satisfy a gate.
-- Multi-dimension merge-risk summaries (alignment, impact, verification, rollback cost, error detection) belong in `decision.rationale` or `decision.reasons`, never as an aggregate quality score (§4.2).
+- Multi-dimension merge-risk summaries (alignment, impact, verification, rollback cost, error detection) belong in `decision.rationale` or `decision.reasons`, never as an aggregate quality score (`4.2).
 
 ## Thresholds
 
-**This profile publishes no numeric floors at version 0.1** (SPEC §4.3). Teams set local floors in `gates[]` and may bind `task.completion` floor `1.0` for candidate acceptance probes.
+**This profile publishes no numeric floors at version 0.1** (SPEC `4.3). Teams set local floors in `gates[]` and may bind `task.completion` floor `1.0` for candidate acceptance probes.
+
+## Machine-readable floors
+
+`profiles/floors/software-factory.yaml` encodes this profile's tier requirements. Check a
+record with `python conformance/check.py RECORD --profile sg/software-factory`.
 
 ## Changelog
 

@@ -52,8 +52,9 @@ assurance:
 decision:
   verdict: ship
   actor: "priya@acme.example"
+  approver: "human:release-owner@example.com"
   question: "Promote candidate harness c_9f21 to the default review path?"
   options: ["promote", "extend canary to 25%", "reject"]
   rationale: "Held-out completion 0.83 against a 0.80 floor; pass^5 0.66 against 0.60."
   rolls_back_to: sha256:c120737106c0cd7a39102797cba5528781586a70469c289d3119c7f3dc4507e7
-  signature: "ed25519:ac56f86a2d8a5ccb19e8a59a3667dce4ed669a3d73d523a96e412bc3300467501bc46d243839b04128e6bb6087dfa60b405c4fee12fbf9ca86b4ec8b1114670d"
+  signature: "ed25519:b782441216bc66391a1f14c59d22cc00d33ee079015edaa56a4242debd7bae57f2230acb995631be5844974952fc7da52b8a6aa7459c349265831d44199bba08"

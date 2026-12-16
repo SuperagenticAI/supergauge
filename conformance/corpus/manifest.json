@@ -1,0 +1,674 @@
+{
+  "corpus_version": "1",
+  "checker": "see checker-version.json",
+  "cases": [
+    {
+      "name": "example:l1-only",
+      "record": "examples/l1-only.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L1",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l1-only",
+      "record": "examples/l1-only.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L1",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "T1 requires gate policy.hard_rules",
+          "T1 requires gate safety.tool_abuse"
+        ]
+      }
+    },
+    {
+      "name": "example:l2-assurance-export",
+      "record": "examples/l2-assurance-export.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l2-assurance-export",
+      "record": "examples/l2-assurance-export.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l2-factory-ship",
+      "record": "examples/l2-factory-ship.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l2-factory-ship",
+      "record": "examples/l2-factory-ship.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l3-agent-card-supply-chain",
+      "record": "examples/l3-agent-card-supply-chain.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l3-agent-card-supply-chain",
+      "record": "examples/l3-agent-card-supply-chain.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l3-integrity-soft-hold",
+      "record": "examples/l3-integrity-soft-hold.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l3-integrity-soft-hold",
+      "record": "examples/l3-integrity-soft-hold.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l3-jev-soft-hold",
+      "record": "examples/l3-jev-soft-hold.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l3-jev-soft-hold",
+      "record": "examples/l3-jev-soft-hold.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l3-superoptix-hardened-ship",
+      "record": "examples/l3-superoptix-hardened-ship.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "example-floors:l3-superoptix-hardened-ship",
+      "record": "examples/l3-superoptix-hardened-ship.yaml",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l4-factory-signed-pr",
+      "record": "examples/l4-factory-signed-pr.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L4 (signature present, not verified)",
+        "signature": "unverified"
+      }
+    },
+    {
+      "name": "example-floors:l4-factory-signed-pr",
+      "record": "examples/l4-factory-signed-pr.yaml",
+      "args": [
+        "--profile",
+        "auto",
+        "--verify-signature",
+        "{conformance}/keys"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l4-otel-evidence",
+      "record": "examples/l4-otel-evidence.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L4 (signature present, not verified)",
+        "signature": "unverified"
+      }
+    },
+    {
+      "name": "example-floors:l4-otel-evidence",
+      "record": "examples/l4-otel-evidence.yaml",
+      "args": [
+        "--profile",
+        "auto",
+        "--verify-signature",
+        "{conformance}/keys"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example:l4-passing",
+      "record": "examples/l4-passing.yaml",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L4 (signature present, not verified)",
+        "signature": "unverified"
+      }
+    },
+    {
+      "name": "example-floors:l4-passing",
+      "record": "examples/l4-passing.yaml",
+      "args": [
+        "--profile",
+        "auto",
+        "--verify-signature",
+        "{conformance}/keys"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example-require-ship-verified:l4-factory-signed-pr",
+      "record": "examples/l4-factory-signed-pr.yaml",
+      "args": [
+        "--require-ship",
+        "--require-verified-signature",
+        "--verify-signature",
+        "{conformance}/keys",
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "example-require-verified-without-key:l4-passing",
+      "record": "examples/l4-passing.yaml",
+      "args": [
+        "--require-ship",
+        "--require-verified-signature"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L3",
+        "signature": "unverified",
+        "messages": [
+          "release requires a signature verified with --verify-signature"
+        ]
+      }
+    },
+    {
+      "name": "floors:t1-record-held-to-t2",
+      "record": "examples/l2-factory-ship.yaml",
+      "args": [
+        "--profile",
+        "sg/software-factory",
+        "--tier",
+        "T2"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "record declares T1 but T2 was required",
+          "T2 requires gate policy.hard_rules"
+        ]
+      }
+    },
+    {
+      "name": "floors:wrong-profile",
+      "record": "examples/l2-factory-ship.yaml",
+      "args": [
+        "--profile",
+        "sg/coding-agent"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "record declares profile 'sg/software-factory', not sg/coding-agent",
+          "T1 requires gate policy.hard_rules"
+        ]
+      }
+    },
+    {
+      "name": "malformed:superqode-aqr_factory_l4-assurance-string",
+      "record": "fixtures/malformed/superqode-aqr_factory_l4-assurance-string.json",
+      "args": [
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 3,
+        "level": "none",
+        "signature": "absent",
+        "messages": [
+          "assurance must be a mapping, got str"
+        ]
+      }
+    },
+    {
+      "name": "malformed:superqode-aqr_factory_l4-placeholder-signature",
+      "record": "fixtures/malformed/superqode-aqr_factory_l4-placeholder-signature.json",
+      "args": [
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L3",
+        "signature": "malformed",
+        "messages": [
+          "decision.signature is malformed: ed25519 signatures are 64 bytes, got 32 or 48"
+        ]
+      }
+    },
+    {
+      "name": "malformed:superqode-rec-nested-malformed-1",
+      "record": "fixtures/malformed/superqode-rec-nested-malformed-1.json",
+      "args": [
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 3,
+        "level": "none",
+        "signature": "absent",
+        "messages": [
+          "measures[0].k must be an integer, got str"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/agent-approver",
+      "record": "fixtures/signing/invalid/agent-approver.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L4",
+        "signature": "verified",
+        "messages": [
+          "an agent may never approve a release (decision.approver is agent:)"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/dsse-noncanonical-payload",
+      "record": "fixtures/signing/invalid/dsse-noncanonical-payload.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 3,
+        "level": "none",
+        "signature": "absent",
+        "messages": [
+          "DSSE payload is not RFC 8785 canonical JSON"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/key-identity-mismatch",
+      "record": "fixtures/signing/invalid/key-identity-mismatch.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L3",
+        "signature": "invalid",
+        "messages": [
+          "decision.signature does not verify against the given key"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/signer-is-not-human-approver",
+      "record": "fixtures/signing/invalid/signer-is-not-human-approver.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L3",
+        "signature": "verified",
+        "messages": [
+          "decision.signing.signer must be the human approver who signed"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/tampered-after-signing",
+      "record": "fixtures/signing/invalid/tampered-after-signing.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L3",
+        "signature": "invalid",
+        "messages": [
+          "decision.signature does not verify against the given key"
+        ]
+      }
+    },
+    {
+      "name": "signing:invalid/unknown-keyid",
+      "record": "fixtures/signing/invalid/unknown-keyid.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L3",
+        "signature": "invalid",
+        "messages": [
+          "decision.signature does not verify against the given key"
+        ]
+      }
+    },
+    {
+      "name": "signing:valid/dsse-embedded-ed25519",
+      "record": "fixtures/signing/valid/dsse-embedded-ed25519.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified"
+      }
+    },
+    {
+      "name": "signing:valid/dsse-envelope-ed25519",
+      "record": "fixtures/signing/valid/dsse-envelope-ed25519.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified"
+      }
+    },
+    {
+      "name": "signing:valid/jcs-ed25519-ci",
+      "record": "fixtures/signing/valid/jcs-ed25519-ci.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified"
+      }
+    },
+    {
+      "name": "signing:valid/jcs-p256-human-approval",
+      "record": "fixtures/signing/valid/jcs-p256-human-approval.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified"
+      }
+    },
+    {
+      "name": "signing:valid/legacy-sorted-keys-p256",
+      "record": "fixtures/signing/valid/legacy-sorted-keys-p256.json",
+      "args": [
+        "--verify-signature",
+        "{conformance}/fixtures/signing/keyring.json",
+        "--require-ship"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L4",
+        "signature": "verified"
+      }
+    },
+    {
+      "name": "corpus:app-verification-api",
+      "record": "corpus/records/app-verification-api.json",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "corpus-floors:app-verification-api",
+      "record": "corpus/records/app-verification-api.json",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "corpus:coding-agent-t1-missing-tool-abuse",
+      "record": "corpus/records/coding-agent-t1-missing-tool-abuse.json",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "corpus-floors:coding-agent-t1-missing-tool-abuse",
+      "record": "corpus/records/coding-agent-t1-missing-tool-abuse.json",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "T1 requires gate safety.tool_abuse"
+        ]
+      }
+    },
+    {
+      "name": "corpus:software-factory-t0",
+      "record": "corpus/records/software-factory-t0.json",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "corpus-floors:software-factory-t0",
+      "record": "corpus/records/software-factory-t0.json",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": true
+      }
+    },
+    {
+      "name": "corpus:software-factory-t1-missing-credential-split",
+      "record": "corpus/records/software-factory-t1-missing-credential-split.json",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "corpus-floors:software-factory-t1-missing-credential-split",
+      "record": "corpus/records/software-factory-t1-missing-credential-split.json",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "T1 requires gate delivery.credential_split"
+        ]
+      }
+    },
+    {
+      "name": "corpus:software-factory-unpublished-version",
+      "record": "corpus/records/software-factory-unpublished-version.json",
+      "args": [],
+      "expect": {
+        "exit": 0,
+        "level": "L2",
+        "signature": "absent"
+      }
+    },
+    {
+      "name": "corpus-floors:software-factory-unpublished-version",
+      "record": "corpus/records/software-factory-unpublished-version.json",
+      "args": [
+        "--profile",
+        "auto"
+      ],
+      "expect": {
+        "exit": 1,
+        "level": "L2",
+        "signature": "absent",
+        "profile_pass": false,
+        "messages": [
+          "no floors published for sg/software-factory version '0.2.0' (published: 0.1)"
+        ]
+      }
+    }
+  ]
+}
