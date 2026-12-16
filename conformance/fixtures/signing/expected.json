@@ -1,0 +1,78 @@
+{
+  "valid/jcs-p256-human-approval.json": {
+    "exit": 0,
+    "level": "L4",
+    "signature": "verified"
+  },
+  "valid/jcs-ed25519-ci.json": {
+    "exit": 0,
+    "level": "L4",
+    "signature": "verified"
+  },
+  "valid/dsse-embedded-ed25519.json": {
+    "exit": 0,
+    "level": "L4",
+    "signature": "verified"
+  },
+  "valid/dsse-envelope-ed25519.json": {
+    "exit": 0,
+    "level": "L4",
+    "signature": "verified"
+  },
+  "valid/legacy-sorted-keys-p256.json": {
+    "exit": 0,
+    "level": "L4",
+    "signature": "verified",
+    "messages": [
+      "sorted-keys"
+    ]
+  },
+  "invalid/tampered-after-signing.json": {
+    "exit": 1,
+    "level": "L3",
+    "signature": "invalid",
+    "messages": [
+      "cryptographic signature verification failed"
+    ]
+  },
+  "invalid/signer-is-not-human-approver.json": {
+    "exit": 1,
+    "level": "L3",
+    "signature": "verified",
+    "messages": [
+      "decision.signing.signer must be the human approver who signed"
+    ]
+  },
+  "invalid/key-identity-mismatch.json": {
+    "exit": 1,
+    "level": "L3",
+    "signature": "invalid",
+    "messages": [
+      "belongs to ci:supergauge-fixtures, not signer human:release-owner@example.com"
+    ]
+  },
+  "invalid/unknown-keyid.json": {
+    "exit": 1,
+    "level": "L3",
+    "signature": "invalid",
+    "messages": [
+      "no supplied key has keyid"
+    ]
+  },
+  "invalid/agent-approver.json": {
+    "exit": 1,
+    "level": "L4",
+    "signature": "verified",
+    "messages": [
+      "an agent may never approve a release"
+    ]
+  },
+  "invalid/dsse-noncanonical-payload.json": {
+    "exit": 3,
+    "level": "none",
+    "signature": "absent",
+    "messages": [
+      "DSSE payload is not RFC 8785 canonical JSON"
+    ]
+  }
+}

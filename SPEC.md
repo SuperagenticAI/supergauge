@@ -263,6 +263,16 @@ decision:
   signature: ed25519:...              # or ecdsa-p256:... (hardware/Touch ID); OPTIONAL below L4, REQUIRED at L4
 ```
 
+RFC 0010 (draft) adds `approver`, `signing` and `approval`. `actor` names the
+emitter and `approver` the identity that authorised the verdict, both as
+`kind:id` (`human`, `service`, `agent`, `ci`, `org`). `signing.scheme` fixes
+the signed bytes: `jcs` (RFC 8785 canonical JSON of the record without
+`decision.signature`), `dsse` (the DSSE v1 PAE of those bytes), or the legacy
+`sorted-keys` bytes when `signing` is absent. A human approver signs the record
+itself, which binds the approval to the record digest. An `agent:` approver can
+never authorise a release. See
+[`rfcs/0010-signing-and-approval-contract.md`](rfcs/0010-signing-and-approval-contract.md).
+
 At tier `T2` the block additionally REQUIRES the three fields below, following
 the Markdown Architectural Decision Record format, so that a later reader has
 the question, the alternatives and the reasoning alongside the outcome:

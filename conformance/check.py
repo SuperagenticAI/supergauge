@@ -295,12 +295,24 @@ def check_l3(record: dict[str, Any], result: Result) -> None:
                 result.fail("L3", "judge record carries no human agreement statistic")
 
 
-def check_l4(record: dict[str, Any], result: Result) -> None:
+def check_l4(
+    record: dict[str, Any], result: Result, envelope: dict[str, Any] | None = None
+) -> None:
     """Signed, and reproducible from the referenced ledger by a third party."""
     decision = record.get("decision") or {}
     evidence = (record.get("assurance") or {}).get("evidence") or {}
 
-    status, _algo, detail = signature_shape(record)
+    if envelope is not None:
+        status, _algo, detail = envelope_shape(envelope)
+    else:
+        status, _algo, detail = signature_shape(record)
+        if status == "unverified" and signing_scheme(record) != SCHEME_LEGACY:
+            try:
+                jcs(unsigned_record(record))
+            except CanonicalizationError as exc:
+                status, detail = "malformed", f"record cannot be canonicalised: {exc}"
+    for failure in identity_failures(record):
+        result.fail("L4", failure)
     if status == "absent":
         result.fail("L4", "record is unsigned")
     elif status == "malformed":
@@ -352,18 +364,23 @@ def signature_shape(record: dict[str, Any]) -> tuple[str, str | None, str]:
     algo = algo.lower()
     if algo not in SIGNATURE_ALGORITHMS:
         return "malformed", algo, f"unsupported algorithm {algo!r}"
-    candidates = _sig_candidates(algo, encoded)
+    base64_only = signing_scheme(record) != SCHEME_LEGACY
+    candidates = _sig_candidates(algo, encoded, base64_only)
     if not candidates:
         text = encoded.strip()
         sizes = []
-        if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
+        if not base64_only and re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
             sizes.append(len(text) // 2)
         try:
             sizes.append(len(base64.b64decode(text, validate=True)))
         except Exception:
             pass
         if not sizes:
-            return "malformed", algo, "signature is not valid hex or base64"
+            return "malformed", algo, (
+                "RFC 0010 schemes require base64 signatures"
+                if base64_only
+                else "signature is not valid hex or base64"
+            )
         got = " or ".join(str(n) for n in sorted(set(sizes)))
         if algo == "ed25519":
             return "malformed", algo, f"ed25519 signatures are 64 bytes, got {got}"
@@ -445,13 +462,150 @@ def registered_measures() -> set[str]:
     return {p.stem for p in REGISTRY_DIR.glob("*.md")}
 
 
-def canonical_signing_bytes(record: dict[str, Any]) -> bytes:
-    """Canonical JSON bytes of an AQR with decision.signature removed."""
+# ---------------------------------------------------------------------------
+# Signing and approval contract (RFC 0010)
+# ---------------------------------------------------------------------------
+
+AQR_PAYLOAD_TYPE = "application/vnd.supergauge.aqr+json"
+SCHEME_JCS = "jcs"
+SCHEME_DSSE = "dsse"
+SCHEME_LEGACY = "sorted-keys"
+SIGNING_SCHEMES = (SCHEME_JCS, SCHEME_DSSE, SCHEME_LEGACY)
+IDENTITY = re.compile(r"^(human|service|agent|ci|org):[^\s:][^\s]*$")
+MAX_SAFE_INTEGER = 2**53 - 1
+
+
+class CanonicalizationError(ValueError):
+    """A value cannot be represented in RFC 8785 canonical JSON."""
+
+
+def _jcs_number(value: float | int) -> str:
+    if isinstance(value, int):
+        if abs(value) > MAX_SAFE_INTEGER:
+            raise CanonicalizationError(
+                f"integer {value} is outside the IEEE 754 safe range"
+            )
+        return str(value)
+    if not math.isfinite(value):
+        raise CanonicalizationError("NaN and Infinity are not valid JSON")
+    if value == 0:
+        return "0"
+    from decimal import Decimal
+
+    sign = "-" if value < 0 else ""
+    # repr() yields the shortest round-tripping digits, as ECMAScript requires.
+    tup = Decimal(repr(abs(value))).as_tuple()
+    digits = "".join(map(str, tup.digits)).rstrip("0") or "0"
+    stripped = len("".join(map(str, tup.digits))) - len(digits)
+    k = len(digits)
+    n = k + tup.exponent + stripped  # value = 0.digits * 10^n
+    if k <= n <= 21:
+        out = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        out = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        out = "0." + "0" * (-n) + digits
+    else:
+        exp = n - 1
+        mantissa = digits if k == 1 else digits[0] + "." + digits[1:]
+        out = f"{mantissa}e{'+' if exp >= 0 else '-'}{abs(exp)}"
+    return sign + out
+
+
+_JCS_ESCAPES = {'"': '\\"', "\\": "\\\\", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def _jcs_string(value: str) -> str:
+    out = []
+    for ch in value:
+        if ch in _JCS_ESCAPES:
+            out.append(_JCS_ESCAPES[ch])
+        elif ord(ch) < 0x20:
+            out.append(f"\\u{ord(ch):04x}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def _utf16_key(key: str) -> list[int]:
+    return list(key.encode("utf-16-be"))
+
+
+def jcs(value: Any) -> bytes:
+    """RFC 8785 JSON Canonicalization Scheme, UTF-8 encoded."""
+
+    def enc(node: Any) -> str:
+        if node is None:
+            return "null"
+        if node is True:
+            return "true"
+        if node is False:
+            return "false"
+        if isinstance(node, (int, float)):
+            return _jcs_number(node)
+        if isinstance(node, str):
+            return _jcs_string(node)
+        if isinstance(node, (list, tuple)):
+            return "[" + ",".join(enc(v) for v in node) + "]"
+        if isinstance(node, dict):
+            for key in node:
+                if not isinstance(key, str):
+                    raise CanonicalizationError(f"object key {key!r} is not a string")
+            keys = sorted(node, key=_utf16_key)
+            return "{" + ",".join(_jcs_string(k) + ":" + enc(node[k]) for k in keys) + "}"
+        raise CanonicalizationError(f"{type(node).__name__} is not a JSON value")
+
+    return enc(value).encode("utf-8")
+
+
+def unsigned_record(record: dict[str, Any]) -> dict[str, Any]:
+    """The record with decision.signature removed: what every scheme signs."""
     unsigned = copy.deepcopy(record)
     decision = unsigned.get("decision")
     if isinstance(decision, dict):
         decision.pop("signature", None)
-    return json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return unsigned
+
+
+def record_digest(record: dict[str, Any]) -> str:
+    """sha256 over the JCS bytes of the unsigned record (RFC 0010 section 3)."""
+    import hashlib
+
+    return "sha256:" + hashlib.sha256(jcs(unsigned_record(record))).hexdigest()
+
+
+def canonical_signing_bytes(record: dict[str, Any]) -> bytes:
+    """Legacy (checker 0.3) canonical bytes: sorted keys, compact separators.
+
+    Kept so records signed before RFC 0010 still verify. New emitters set
+    decision.signing.scheme to "jcs" or "dsse" instead.
+    """
+    return json.dumps(unsigned_record(record), sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def pae(payload_type: str, payload: bytes) -> bytes:
+    """DSSE v1 pre-authentication encoding."""
+    t = payload_type.encode("utf-8")
+    return b"DSSEv1 %d %s %d %s" % (len(t), t, len(payload), payload)
+
+
+def signing_scheme(record: dict[str, Any]) -> str:
+    decision = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+    signing = decision.get("signing")
+    if isinstance(signing, dict) and signing.get("scheme") in SIGNING_SCHEMES:
+        return signing["scheme"]
+    return SCHEME_LEGACY
+
+
+def signing_payload(record: dict[str, Any]) -> tuple[str, bytes]:
+    """(scheme, exact bytes the signature covers)."""
+    scheme = signing_scheme(record)
+    if scheme == SCHEME_LEGACY:
+        return scheme, canonical_signing_bytes(record)
+    body = jcs(unsigned_record(record))
+    if scheme == SCHEME_DSSE:
+        return scheme, pae(AQR_PAYLOAD_TYPE, body)
+    return scheme, body
 
 
 def _sig_shape_ok(algo: str, raw: bytes) -> bool:
@@ -460,18 +614,16 @@ def _sig_shape_ok(algo: str, raw: bytes) -> bool:
     return len(raw) == 64 or _der_ecdsa_ok(raw)
 
 
-def _sig_candidates(algo: str, encoded: str) -> list[bytes]:
-    """Decodings of a legacy <alg>:<hex or base64> value that fit the algorithm.
+def _sig_candidates(algo: str, encoded: str, base64_only: bool = False) -> list[bytes]:
+    """Decodings of <alg>:<value> that fit the algorithm.
 
-    The legacy form does not say which encoding it uses, and some base64 text
-    is also valid hex. Both decodings are tried and only those with the right
-    shape for the algorithm are kept, so a base64 signature that happens to
-    look like hex is not silently mis-decoded. RFC 0010 schemes avoid the
-    ambiguity by requiring base64.
+    RFC 0010 schemes (jcs, dsse) require base64. The legacy form does not say
+    which encoding it uses and some base64 text is also valid hex, so both
+    decodings are tried and only shape-valid results are kept.
     """
     text = encoded.strip()
     found: list[bytes] = []
-    if re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
+    if not base64_only and re.fullmatch(r"[0-9a-fA-F]+", text) and len(text) % 2 == 0:
         found.append(bytes.fromhex(text))
     try:
         found.append(base64.b64decode(text, validate=True))
@@ -480,86 +632,234 @@ def _sig_candidates(algo: str, encoded: str) -> list[bytes]:
     return [raw for raw in found if _sig_shape_ok(algo, raw)]
 
 
+class PublicKey:
+    def __init__(self, key: Any, source: str, identity: str | None = None) -> None:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+
+        self.key = key
+        self.source = source
+        self.identity = identity
+        if isinstance(key, ed25519.Ed25519PublicKey):
+            self.algorithm = "ed25519"
+        elif isinstance(key, ec.EllipticCurvePublicKey) and isinstance(key.curve, ec.SECP256R1):
+            self.algorithm = "ecdsa-p256"
+        else:
+            raise ValueError(f"{source}: only ed25519 and ecdsa-p256 keys are supported")
+        der = key.public_bytes(
+            serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        import hashlib
+
+        self.keyid = "sha256:" + hashlib.sha256(der).hexdigest()
+
+
+def keyid_for(key: Any) -> str:
+    return PublicKey(key, "key").keyid
+
+
+def _parse_key(data: bytes, source: str, identity: str | None = None) -> PublicKey:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+
+    text = data.strip()
+    if text.startswith(b"-----BEGIN"):
+        return PublicKey(serialization.load_pem_public_key(text), source, identity)
+    raw = base64.b64decode(text)
+    if len(raw) == 32:
+        return PublicKey(ed25519.Ed25519PublicKey.from_public_bytes(raw), source, identity)
+    if len(raw) in (33, 65):
+        return PublicKey(
+            ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw), source, identity
+        )
+    return PublicKey(serialization.load_der_public_key(raw), source, identity)
+
+
+def load_keys(path: Path) -> list[PublicKey]:
+    """Load verification keys from a PEM or base64 file, a directory, or a keyring.
+
+    A keyring is JSON: {"keys": [{"identity": "human:...", "public_key": "<PEM or
+    base64>", "keyid": "sha256:..."}]}. Identities let the checker confirm that
+    the key that signed belongs to decision.signing.signer.
+    """
+    if path.is_dir():
+        keys: list[PublicKey] = []
+        for item in sorted(path.iterdir()):
+            if item.suffix in {".pem", ".pub", ".b64"} or item.name.endswith(".keyring.json"):
+                keys.extend(load_keys(item))
+        if not keys:
+            raise ValueError(f"no public keys found in {path}")
+        return keys
+    data = path.read_bytes()
+    if path.suffix == ".json":
+        ring = json.loads(data)
+        entries = ring.get("keys") if isinstance(ring, dict) else None
+        if not isinstance(entries, list):
+            raise ValueError(f"{path}: a keyring needs a top-level keys list")
+        keys = []
+        for i, entry in enumerate(entries):
+            if not isinstance(entry, dict) or not isinstance(entry.get("public_key"), str):
+                raise ValueError(f"{path}: keys[{i}] needs a public_key string")
+            key = _parse_key(entry["public_key"].encode(), f"{path}#{i}", entry.get("identity"))
+            if entry.get("keyid") and entry["keyid"] != key.keyid:
+                raise ValueError(f"{path}: keys[{i}] keyid does not match its public key")
+            keys.append(key)
+        return keys
+    return [_parse_key(data, str(path))]
+
+
+def identity_failures(record: dict[str, Any]) -> list[str]:
+    """kind:id identity rules from RFC 0010 section 4 (no keys needed)."""
+    decision = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+    failures = []
+    approver = decision.get("approver")
+    signing = decision.get("signing") if isinstance(decision.get("signing"), dict) else {}
+    signer = signing.get("signer")
+    for field, value in (("decision.approver", approver), ("decision.signing.signer", signer)):
+        if value is not None and (not isinstance(value, str) or not IDENTITY.match(value)):
+            failures.append(f"{field} must be kind:id (human, service, agent, ci or org)")
+    if isinstance(approver, str) and approver.startswith("human:") and signer is not None and signer != approver:
+        failures.append("decision.signing.signer must be the human approver who signed")
+    return failures
+
+
+def _verify_one(key: PublicKey, sig_bytes: bytes, payload: bytes) -> bool:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+
+    try:
+        if key.algorithm == "ed25519":
+            key.key.verify(sig_bytes, payload)
+        else:
+            if len(sig_bytes) == 64:
+                sig_bytes = encode_dss_signature(
+                    int.from_bytes(sig_bytes[:32], "big"), int.from_bytes(sig_bytes[32:], "big")
+                )
+            key.key.verify(sig_bytes, payload, ec.ECDSA(hashes.SHA256()))
+    except (InvalidSignature, ValueError):
+        return False
+    return True
+
+
+def _candidate_keys(path: Path, algo: str | None, keyid: str | None) -> tuple[list[PublicKey], list[str]]:
+    try:
+        keys = load_keys(path)
+    except ImportError:
+        return [], ["cryptography package is required for --verify-signature"]
+    except OSError as exc:
+        return [], [f"unable to read public key {path}: {exc.strerror or exc}"]
+    except Exception as exc:
+        return [], [f"unable to load public key {path}: {exc}"]
+    if algo:
+        keys = [k for k in keys if k.algorithm == algo]
+        if not keys:
+            return [], [f"public key type does not match {algo} signature"]
+    if keyid:
+        keys = [k for k in keys if k.keyid == keyid]
+        if not keys:
+            return [], [f"no supplied key has keyid {keyid}"]
+    return keys, []
+
+
 def verify_signature(record: dict[str, Any], pubkey_path: Path) -> list[str]:
-    """Verify decision.signature (ed25519 or ecdsa-p256) against a PEM or raw key file."""
+    """Verify decision.signature against a key file, key directory or keyring."""
     status, algo, detail = signature_shape(record)
     if status == "absent":
         return ["decision.signature is missing"]
     if status == "malformed":
         return [f"decision.signature is malformed: {detail}"]
-    signature = str(record["decision"]["signature"]).strip()
-    algo, encoded = signature.split(":", 1)
-    algo = algo.lower()
-
     try:
-        from cryptography.exceptions import InvalidSignature
-        from cryptography.hazmat.primitives import hashes, serialization
-        from cryptography.hazmat.primitives.asymmetric import ec, ed25519
+        import cryptography  # noqa: F401
     except ImportError:
         return ["cryptography package is required for --verify-signature"]
-
-    candidates = _sig_candidates(algo, encoded)
-
+    decision = record["decision"]
+    _algo, encoded = str(decision["signature"]).strip().split(":", 1)
+    candidates = _sig_candidates(algo, encoded, signing_scheme(record) != SCHEME_LEGACY)
+    signing = decision.get("signing") if isinstance(decision.get("signing"), dict) else {}
     try:
-        key_bytes = pubkey_path.read_bytes()
-    except OSError as exc:
-        return [f"unable to read public key {pubkey_path}: {exc.strerror or exc}"]
-    payload = canonical_signing_bytes(record)
-    try:
-        if key_bytes.lstrip().startswith(b"-----BEGIN"):
-            key = serialization.load_pem_public_key(key_bytes)
-        elif algo == "ecdsa-p256":
-            raw = base64.b64decode(key_bytes.decode("utf-8").strip())
-            key = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw)
-        else:
-            raw = base64.b64decode(key_bytes.decode("utf-8").strip())
-            key = ed25519.Ed25519PublicKey.from_public_bytes(raw)
-    except Exception as exc:
-        return [f"unable to load public key {pubkey_path}: {exc}"]
-
-    if algo == "ed25519" and not isinstance(key, ed25519.Ed25519PublicKey):
-        return ["public key type does not match ed25519 signature"]
-    if algo == "ecdsa-p256" and (
-        not isinstance(key, ec.EllipticCurvePublicKey)
-        or not isinstance(key.curve, ec.SECP256R1)
-    ):
-        return ["public key type does not match ecdsa-p256 signature"]
-    errors: list[str] = []
-    for sig_bytes in candidates:
-        errors = _verify_candidate(key, algo, sig_bytes, payload)
-        if not errors:
+        _scheme, payload = signing_payload(record)
+    except CanonicalizationError as exc:
+        return [f"record cannot be canonicalised: {exc}"]
+    keys, errors = _candidate_keys(pubkey_path, algo, signing.get("keyid"))
+    if errors:
+        return errors
+    for key in keys:
+        if any(_verify_one(key, sig_bytes, payload) for sig_bytes in candidates):
+            signer = signing.get("signer")
+            if key.identity and signer and key.identity != signer:
+                return [f"key {key.keyid} belongs to {key.identity}, not signer {signer}"]
             return []
-    return errors
+    return ["cryptographic signature verification failed"]
 
 
-def _verify_candidate(key: Any, algo: str, sig_bytes: bytes, payload: bytes) -> list[str]:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric import ec
+def is_envelope(document: Any) -> bool:
+    return isinstance(document, dict) and {"payloadType", "payload", "signatures"} <= set(document)
 
+
+def open_envelope(envelope: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    """Decode a DSSE envelope carrying an AQR. Returns (record, errors)."""
+    if envelope.get("payloadType") != AQR_PAYLOAD_TYPE:
+        return None, [f"DSSE payloadType must be {AQR_PAYLOAD_TYPE}"]
+    sigs = envelope.get("signatures")
+    if not isinstance(sigs, list) or not sigs or not all(
+        isinstance(s, dict) and isinstance(s.get("sig"), str) for s in sigs
+    ):
+        return None, ["DSSE envelope needs a non-empty signatures list with sig strings"]
     try:
-        if algo == "ed25519":
-            key.verify(sig_bytes, payload)
-        else:
-            if not isinstance(key, ec.EllipticCurvePublicKey) or not isinstance(
-                key.curve, ec.SECP256R1
-            ):
-                return ["public key type does not match ecdsa-p256 signature"]
-            if len(sig_bytes) == 64:
-                from cryptography.hazmat.primitives.asymmetric.utils import (
-                    encode_dss_signature,
-                )
-
-                sig_bytes = encode_dss_signature(
-                    int.from_bytes(sig_bytes[:32], "big"),
-                    int.from_bytes(sig_bytes[32:], "big"),
-                )
-            key.verify(sig_bytes, payload, ec.ECDSA(hashes.SHA256()))
-    except InvalidSignature:
-        return ["cryptographic signature verification failed"]
+        body = base64.b64decode(str(envelope.get("payload")), validate=True)
+        record = json.loads(body.decode("utf-8"))
     except Exception as exc:
-        return [f"signature verification error: {exc}"]
-    return []
+        return None, [f"DSSE payload is not base64 JSON: {exc}"]
+    if not isinstance(record, dict):
+        return None, ["DSSE payload must be a JSON object"]
+    try:
+        canonical = jcs(record)
+    except CanonicalizationError as exc:
+        return None, [f"DSSE payload cannot be canonicalised: {exc}"]
+    if canonical != body:
+        return None, ["DSSE payload is not RFC 8785 canonical JSON"]
+    decision = record.get("decision")
+    if isinstance(decision, dict) and "signature" in decision:
+        return None, ["DSSE payload must not carry decision.signature"]
+    return record, []
+
+
+def envelope_shape(envelope: dict[str, Any]) -> tuple[str, str | None, str]:
+    for s in envelope.get("signatures") or []:
+        try:
+            raw = base64.b64decode(s["sig"], validate=True)
+        except Exception:
+            return "malformed", None, "DSSE sig is not base64"
+        if len(set(raw)) <= 4:
+            return "malformed", None, "DSSE sig bytes are a repeated placeholder"
+        if len(raw) != 64 and not _der_ecdsa_ok(raw):
+            return "malformed", None, f"DSSE sig has an unexpected length ({len(raw)} bytes)"
+    return "unverified", None, "DSSE signature present, not verified"
+
+
+def verify_envelope(envelope: dict[str, Any], pubkey_path: Path) -> list[str]:
+    try:
+        import cryptography  # noqa: F401
+    except ImportError:
+        return ["cryptography package is required for --verify-signature"]
+    body = base64.b64decode(envelope["payload"])
+    record = json.loads(body)
+    signing = (record.get("decision") or {}).get("signing") or {}
+    payload = pae(envelope["payloadType"], body)
+    for entry in envelope["signatures"]:
+        keys, errors = _candidate_keys(pubkey_path, None, entry.get("keyid") or None)
+        if errors:
+            continue
+        sig = base64.b64decode(entry["sig"])
+        for key in keys:
+            if _verify_one(key, sig, payload):
+                signer = signing.get("signer") if isinstance(signing, dict) else None
+                if key.identity and signer and key.identity != signer:
+                    return [f"key {key.keyid} belongs to {key.identity}, not signer {signer}"]
+                return []
+    return ["no DSSE signature verifies against the supplied keys"]
 
 
 def release_failures(record: dict[str, Any]) -> list[str]:
@@ -578,6 +878,10 @@ def release_failures(record: dict[str, Any]) -> list[str]:
     gates = record.get("gates") or []
     if not gates or any(g.get("result") != "pass" for g in gates):
         failures.append("release requires passing deterministic gates")
+    failures.extend(identity_failures(record))
+    approver = decision.get("approver")
+    if isinstance(approver, str) and approver.startswith("agent:"):
+        failures.append("an agent may never approve a release (decision.approver is agent:)")
     failures.extend(integrity_failures(record))
     return failures
 
@@ -607,7 +911,11 @@ def read_record(path: Path) -> Any:
         raise InputError(f"{path} could not be parsed ({type(exc).__name__}): {first}") from None
 
 
-def evaluate(record: dict[str, Any], pubkey: Path | None = None) -> dict[str, Any]:
+def evaluate(
+    record: dict[str, Any],
+    pubkey: Path | None = None,
+    envelope: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Run every level check and return a structured report.
 
     Never raises for record content: malformed input is reported, not crashed on.
@@ -622,21 +930,36 @@ def evaluate(record: dict[str, Any], pubkey: Path | None = None) -> dict[str, An
     else:
         for lv, check in zip(LEVELS, (check_l1, check_l2, check_l3, check_l4)):
             try:
-                check(record, result)
+                if check is check_l4:
+                    check(record, result, envelope)
+                elif check is check_l1 and envelope is not None:
+                    # The envelope carries the signature the schema asks for.
+                    view = copy.deepcopy(record)
+                    if isinstance(view.get("decision"), dict):
+                        view["decision"]["signature"] = "dsse:" + envelope["signatures"][0]["sig"]
+                    check(view, result)
+                else:
+                    check(record, result)
             except Exception as exc:  # fail closed, never a traceback
                 malformed.append(f"{lv} check could not evaluate the record ({type(exc).__name__}: {exc})")
                 result.fail(lv, f"malformed record: {malformed[-1]}")
 
     status, algo, detail = ("absent", None, "")
     if not malformed:
-        status, algo, detail = signature_shape(record)
+        status, algo, detail = (
+            envelope_shape(envelope) if envelope is not None else signature_shape(record)
+        )
     sig_errors: list[str] = []
     if pubkey is not None:
         if malformed:
             sig_errors = ["record is malformed; signature not checked"]
         else:
             try:
-                sig_errors = verify_signature(record, pubkey)
+                sig_errors = (
+                    verify_envelope(envelope, pubkey)
+                    if envelope is not None
+                    else verify_signature(record, pubkey)
+                )
             except Exception as exc:
                 sig_errors = [f"signature verification error: {exc}"]
         if sig_errors:
@@ -646,11 +969,25 @@ def evaluate(record: dict[str, Any], pubkey: Path | None = None) -> dict[str, An
     if status == "invalid":
         result.fail("L4", "decision.signature does not verify against the given key")
 
+    decision = record.get("decision") if isinstance(record.get("decision"), dict) else {}
+    signing = decision.get("signing") if isinstance(decision.get("signing"), dict) else {}
+    digest = None
+    if not malformed:
+        try:
+            digest = record_digest(record)
+        except CanonicalizationError:
+            digest = None
     return {
         "result": result,
         "malformed": malformed,
+        "record_digest": digest,
         "signature": {
             "status": status,
+            "scheme": SCHEME_DSSE if envelope is not None else (signing_scheme(record) if status != "absent" else None),
+            "keyid": signing.get("keyid"),
+            "signer": signing.get("signer"),
+            "approver": decision.get("approver"),
+            "envelope": envelope is not None,
             "algorithm": algo,
             "verified": status == "verified",
             "detail": detail if status in {"absent", "malformed", "unverified"} else "",
@@ -684,7 +1021,10 @@ def main(argv: list[str] | None = None) -> int:
         "--verify-signature",
         type=Path,
         metavar="KEY",
-        help="verify decision.signature against a PEM or base64 public key file",
+        help=(
+            "verify decision.signature (or a DSSE envelope) against a PEM or base64 "
+            "public key file, a directory of keys, or a JSON keyring"
+        ),
     )
     parser.add_argument(
         "--require-verified-signature",
@@ -695,6 +1035,14 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--json", action="store_true", help="print a JSON report only")
+    parser.add_argument(
+        "--signing-payload",
+        action="store_true",
+        help=(
+            "write the exact bytes decision.signing.scheme signs to stdout and exit; "
+            "for emitters that sign with their own tooling (RFC 0010)"
+        ),
+    )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
 
@@ -711,13 +1059,39 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {exc}", file=sys.stderr)
         return EXIT_INPUT
 
-    if not isinstance(record, dict):
-        report = {"result": Result(), "malformed": shape_errors(record), "signature": {
-            "status": "absent", "algorithm": None, "verified": False, "detail": "", "errors": []}}
+    if args.signing_payload:
+        problems = shape_errors(record)
+        if problems:
+            print(f"error: record is malformed: {problems[0]}", file=sys.stderr)
+            return EXIT_INPUT
+        try:
+            _scheme, payload = signing_payload(record)
+        except CanonicalizationError as exc:
+            print(f"error: record cannot be canonicalised: {exc}", file=sys.stderr)
+            return EXIT_INPUT
+        sys.stdout.buffer.write(payload)
+        sys.stdout.flush()
+        return EXIT_MET
+
+    envelope = None
+    if is_envelope(record):
+        envelope = record
+        record, env_errors = open_envelope(envelope)
+        if env_errors:
+            record = {"__envelope_errors__": env_errors}
+    if not isinstance(record, dict) or "__envelope_errors__" in record:
+        problems = (
+            record["__envelope_errors__"] if isinstance(record, dict) else shape_errors(record)
+        )
+        report = {"result": Result(), "malformed": problems, "record_digest": None, "signature": {
+            "status": "absent", "scheme": None, "keyid": None, "signer": None, "approver": None,
+            "envelope": envelope is not None, "algorithm": None, "verified": False, "detail": "",
+            "errors": []}}
         for lv in LEVELS:
-            report["result"].fail(lv, "malformed record: " + report["malformed"][0])
+            report["result"].fail(lv, "malformed record: " + problems[0])
+        record = {}
     else:
-        report = evaluate(record, args.verify_signature)
+        report = evaluate(record, args.verify_signature, envelope)
     result: Result = report["result"]
     sig = report["signature"]
     malformed = report["malformed"]
@@ -748,6 +1122,10 @@ def main(argv: list[str] | None = None) -> int:
             say(f"\nnote: measures not in the registry: {', '.join(unknown)}")
 
     say(f"\nsignature: {sig['status']}" + (f" ({sig['detail']})" if sig["detail"] else ""))
+    if sig["status"] != "absent" and sig["scheme"] == SCHEME_LEGACY:
+        say("note: legacy sorted-keys signing; new records should set decision.signing.scheme: jcs (RFC 0010)")
+    if report.get("record_digest"):
+        say(f"record digest: {report['record_digest']}")
     for err in sig["errors"]:
         say(f"signature invalid: {err}")
     if sig["status"] == "unverified":
@@ -779,6 +1157,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({
             "checker_version": CHECKER_VERSION,
             "record_id": record.get("record_id") if isinstance(record, dict) else None,
+            "record_digest": report.get("record_digest"),
             "highest_level": reached,
             "highest_level_label": level_label(reached, sig["status"]),
             "levels": {lv: {"pass": not result.failures[lv], "failures": result.failures[lv]} for lv in LEVELS},

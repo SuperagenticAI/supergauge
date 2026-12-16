@@ -839,14 +839,16 @@
         },
         "actor": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "Who emitted the decision. RFC 0010 recommends kind:id (for example service:superqode-gauge); free-form strings remain valid for older records."
         },
         "rolls_back_to": {
           "$ref": "#/$defs/digest"
         },
         "signature": {
           "type": "string",
-          "pattern": "^[a-z0-9-]+:.+$"
+          "pattern": "^[a-z0-9-]+:.+$",
+          "description": "<algorithm>:<hex or base64>. What it covers is set by decision.signing.scheme (RFC 0010); without decision.signing it is the legacy sorted-keys bytes."
         },
         "question": {
           "type": "string",
@@ -900,6 +902,60 @@
                   "no_objection"
                 ]
               }
+            }
+          }
+        },
+        "approver": {
+          "type": "string",
+          "pattern": "^(human|service|agent|ci|org):[^\\s:][^\\s]*$",
+          "description": "RFC 0010: the identity that authorised the verdict, as kind:id. A human approver signs the record; an agent may never approve a release."
+        },
+        "signing": {
+          "type": "object",
+          "description": "RFC 0010 signing metadata. It is inside the signed bytes, so it cannot be changed after signing.",
+          "additionalProperties": false,
+          "required": [
+            "scheme"
+          ],
+          "properties": {
+            "scheme": {
+              "type": "string",
+              "enum": [
+                "jcs",
+                "dsse",
+                "sorted-keys"
+              ],
+              "description": "jcs: RFC 8785 bytes of the record without decision.signature. dsse: the DSSE v1 PAE of those bytes with payloadType application/vnd.supergauge.aqr+json. sorted-keys: legacy checker 0.3 bytes."
+            },
+            "keyid": {
+              "type": "string",
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "description": "sha256 of the signing public key's SubjectPublicKeyInfo DER."
+            },
+            "signer": {
+              "type": "string",
+              "pattern": "^(human|service|agent|ci|org):[^\\s:][^\\s]*$",
+              "description": "Identity that holds the signing key, as kind:id. Must equal decision.approver when the approver is human."
+            }
+          }
+        },
+        "approval": {
+          "type": "object",
+          "description": "RFC 0010 metadata about how the approver approved. Covered by the signature.",
+          "additionalProperties": false,
+          "properties": {
+            "approved_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "method": {
+              "type": "string",
+              "minLength": 1,
+              "description": "For example touch-id, hardware-key, sigstore, ci-oidc."
+            },
+            "challenge_digest": {
+              "$ref": "#/$defs/digest",
+              "description": "Digest of an external release challenge, when the release system also issued one. The challenge must embed the record digest."
             }
           }
         }

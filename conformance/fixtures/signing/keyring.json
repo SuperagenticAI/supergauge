@@ -1,0 +1,14 @@
+{
+  "keys": [
+    {
+      "identity": "human:release-owner@example.com",
+      "keyid": "sha256:77b1ce054ee9e8f1d385454ae7997ac02cb7cc6527f97a6d9b4c45ddc7b4fdc6",
+      "public_key": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAECd90LJ2qu0wd8BvShe0ZRaZ2xLp2\nkdeR2Mq3eg8UvZ1545MajnjQzTEpFYovLYPpN6cZmUuMbkoV3D+0g32yIg==\n-----END PUBLIC KEY-----\n"
+    },
+    {
+      "identity": "ci:supergauge-fixtures",
+      "keyid": "sha256:1c1013dc8baf1ca0f5f2925984d0571a4c68331a11ceb041b533f81b4286f739",
+      "public_key": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpSJzNQH4C2WZrjjiQMrnjmGyQXFCaEVyhzCWdfYum4=\n-----END PUBLIC KEY-----\n"
+    }
+  ]
+}

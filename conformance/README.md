@@ -64,6 +64,22 @@ python conformance/check.py record.yaml --level L4 --require-ship \
 and under `--require-ship` blocks release otherwise. Use it wherever an L4 claim
 gates a release.
 
+### Signing schemes (RFC 0010)
+
+`decision.signing.scheme` selects the signed bytes: `jcs` (RFC 8785), `dsse`
+(DSSE v1 PAE over the JCS bytes, payloadType
+`application/vnd.supergauge.aqr+json`), or legacy `sorted-keys` when
+`decision.signing` is absent. The checker also accepts a DSSE envelope file as
+input, prints the record digest, and `--signing-payload` writes the exact bytes
+to sign for emitters that sign with their own tooling.
+
+`--verify-signature` takes a key file, a directory of keys, or a JSON keyring
+that maps key ids to `kind:id` identities. `decision.signing.keyid` selects the
+key; with a keyring, a key that belongs to someone other than
+`decision.signing.signer` fails. A `human:` approver must be the signer, and an
+`agent:` approver blocks release. Fixtures live in `fixtures/signing/` with
+`expected.json`; `fixtures/jcs-vectors.json` holds RFC 8785 vectors.
+
 `keys/` holds the public halves of the test keys that sign the L4 examples.
 They exist only so the examples verify; never trust them for a real release.
 
