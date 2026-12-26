@@ -75,9 +75,10 @@ decision:
 
 Read [`SPEC.md`](SPEC.md) for the full format.
 
-Checker version: **0.4.0** (stable). The AQR format remains 0.1; the checked
+Checker version: **0.5.0** (stable). The AQR format remains 0.1; the checked
 application profile is 0.2. Run
 `python conformance/check.py --version` to identify the checker.
+The optional [independent acceptance pilot](docs/independent-acceptance.md) checks a signed browser run for a specific build.
 See [CHANGELOG.md](CHANGELOG.md) for checker changes.
 
 ## Where it sits
@@ -204,7 +205,7 @@ SuperGauge does not replace your evaluation runner.
   [`bindings/quality-agent/v1.md`](bindings/quality-agent/v1.md), with a stdlib
   MCP server at `conformance/quality_agent.py`. Advisory only; it can never
   authorise a release.
-- **GitHub Action:** `uses: SuperagenticAI/supergauge/.github/actions/aqr-check@checker-v0.4.0`
+- **GitHub Action:** `uses: SuperagenticAI/supergauge/.github/actions/aqr-check@checker-v0.5.0`
   runs the pinned checker with a job summary; see
   [`.github/actions/aqr-check/action.yml`](.github/actions/aqr-check/action.yml).
 - **Assurance export:** map existing AQR evidence to AIUC-1 (Q4 2026-10-15 cut: A008 / B010 / B006, third-party testing, C002.4, D003.4)

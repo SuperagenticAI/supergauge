@@ -15,7 +15,7 @@ variables):
 
 | Value | Example | Where it comes from |
 |---|---|---|
-| `SG_TAG` | `checker-v0.4.0` | The release tag (recommended once this series merges) |
+| `SG_TAG` | `checker-v0.5.0` | The release tag |
 | `SG_COMMIT` | 40-hex sha | `git ls-remote https://github.com/SuperagenticAI/supergauge refs/tags/$SG_TAG^{}` |
 | `SG_CHECK_SHA256` | 64-hex sha | `sha256sum conformance/check.py` at that commit |
 
@@ -34,7 +34,8 @@ python conformance/check.py --version
 ```
 
 `conformance/checker-files.sha256` covers `check.py`, `app_verification.py`,
-`checker-version.json`, `schema/*.json`, `measures/*.md` and
+`independent.py`, `external_gate.py`, `rollout.py`, `checker-version.json`,
+`schema/*.json`, `measures/*.md` and
 `profiles/floors/*.yaml`. Pinning `check.py` alone is not enough, because the
 checker reads the schema, the measure registry and the floors.
 

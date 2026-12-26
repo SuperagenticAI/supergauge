@@ -19,6 +19,9 @@ MANIFEST = ROOT / "conformance" / "checker-files.sha256"
 PATTERNS = (
     "conformance/check.py",
     "conformance/app_verification.py",
+    "conformance/independent.py",
+    "conformance/external_gate.py",
+    "conformance/rollout.py",
     "conformance/checker-version.json",
     "schema/*.json",
     "measures/*.md",
