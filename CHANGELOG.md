@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-26
+
+- Tag `checker-v0.5.0` adds an opt-in [independent browser acceptance pilot](docs/independent-acceptance.md)
+  for T1 coding agents and software factories. The existing checker, profile defaults,
+  record format 0.1, application profile 0.2 and A2A extension v1 remain compatible.
+- `independent.py` validates a signed suite approval, producer and application
+  records, a fresh verifier receipt, complete case inventory and screenshot hashes.
+- `external_gate.py` checks the public certificate against trusted scheduler
+  inputs and actual artifact bytes without exposing private cases.
+- `rollout.py` demonstrates revision activation, revocation, single-use promotion
+  and rollback in a private POSIX preview store. It has no production deployment authority.
+- The new scripts require cryptography and a separately trusted verifier.
+  Include them when checking the updated file manifest.
+
 ## 0.4.0 - 2026-12-16
 
 - Checker version 0.4.0, tagged checker-v0.4.0. Collects the changes below

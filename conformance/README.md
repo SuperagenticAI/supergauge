@@ -240,3 +240,6 @@ application profile 0.2. Missing evidence, zero execution, contradictory gates,
 duplicate IDs and using advisory Quorum as a gate are rejected.
 The checker validates recorded claims; it does not authenticate the policy
 approver, fetch referenced artifacts or rerun the application.
+
+For the optional two-record browser pilot, see [Independent browser acceptance](../docs/independent-acceptance.md).
+The 0.5.0 manifest covers all three pilot entry points. Use a pinned checkout and a trusted scheduler.
