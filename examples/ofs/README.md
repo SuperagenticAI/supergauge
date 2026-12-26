@@ -24,8 +24,8 @@ The `checker` pin in both trees is real: tag `checker-v0.5.0`, commit
 `ed18c2571fbbed69d27d911420ff29318ffaa847` and the sha256 of
 `conformance/check.py` at that commit. A factory tree cannot contain the sha of
 the commit that contains it, so the pin names the release commit that bumped
-the checker to 0.5.0. The tag `checker-v0.5.0` points at the next commit, which
-only updates these pins and docs; the checker files are byte-identical at both
+the checker to 0.5.0. The tag `checker-v0.5.0` points at a later commit, which
+updates the pins, examples and docs; the checker files are byte-identical at both
 commits (`conformance/checker-files.sha256` matches). Verify the sha256, and
-accept the pinned commit when it is the tag commit or its parent with identical
+accept the pinned commit when it is the tag commit or the release commit with identical
 checker files.

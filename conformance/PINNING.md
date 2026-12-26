@@ -83,6 +83,6 @@ verified)` until a key verifies the signature).
 The OFS example trees (`examples/ofs/*/factory/factory.yaml`) pin
 `checker-v0.5.0` with commit `ed18c2571fbbed69d27d911420ff29318ffaa847`, the
 release commit that set checker 0.5.0, and the sha256 of `conformance/check.py`
-there. The tagged commit comes after it and changes only example pins and
+there. The tagged commit comes after it and changes only example pins, expected records and
 docs, so the checker files are the same at both commits. Check the sha256
 rather than requiring the commit to equal the tag commit.
